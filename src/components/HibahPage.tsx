@@ -72,11 +72,11 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        <div className="flex overflow-x-auto no-scrollbar gap-1.5">
           <button
             onClick={() => setSub('transaksi')}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === 'transaksi' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'
             }`}
           >
@@ -84,7 +84,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
           </button>
           <button
             onClick={() => setSub('sp2hl')}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === 'sp2hl' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'
             }`}
           >
@@ -92,7 +92,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
           </button>
           <button
             onClick={() => setSub('saldo')}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === 'saldo' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'
             }`}
           >
@@ -102,7 +102,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
         {onQuickInputHibah && (
           <button
             onClick={onQuickInputHibah}
-            className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] hover:from-[#163863] hover:to-[#2563eb] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-blue-900/20 flex items-center space-x-1.5 transition shrink-0"
+            className="w-full sm:w-auto justify-center bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] hover:from-[#163863] hover:to-[#2563eb] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-blue-900/20 flex items-center space-x-1.5 transition shrink-0"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Input Transaksi Hibah</span>

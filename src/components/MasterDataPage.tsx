@@ -157,12 +157,12 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
         {tabs.map(([k, label]) => (
           <button
             key={k}
             onClick={() => setSub(k)}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === k
                 ? 'simkas-subtab-btn-active font-semibold text-white'
                 : 'font-medium text-slate-600 hover:bg-sky-50'

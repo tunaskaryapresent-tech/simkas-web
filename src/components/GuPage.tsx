@@ -122,11 +122,11 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
       </div>
 
       {/* Sub-tab bar matching original index.html */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        <div className="flex overflow-x-auto no-scrollbar gap-1.5">
           <button
             onClick={() => setSub('daftar')}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === 'daftar'
                 ? 'simkas-subtab-btn-active font-semibold text-white'
                 : 'font-medium text-slate-600 hover:bg-sky-50'
@@ -136,7 +136,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
           </button>
           <button
             onClick={() => setSub('rekap')}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === 'rekap'
                 ? 'simkas-subtab-btn-active font-semibold text-white'
                 : 'font-medium text-slate-600 hover:bg-sky-50'
@@ -148,7 +148,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
         {onQuickInputApbn && (
           <button
             onClick={onQuickInputApbn}
-            className="bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-sky-600/20 flex items-center space-x-1.5 transition shrink-0"
+            className="w-full sm:w-auto justify-center bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-sky-600/20 flex items-center space-x-1.5 transition shrink-0"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Input Transaksi APBN</span>

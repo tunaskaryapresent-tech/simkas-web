@@ -89,11 +89,11 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
-        <button onClick={() => setSub('daftar')} className={`simkas-subtab-btn px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        <button onClick={() => setSub('daftar')} className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
           Daftar &amp; Saldo Rekening
         </button>
-        <button onClick={() => setSub('mutasi')} className={`simkas-subtab-btn px-3 py-2 ${sub === 'mutasi' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
+        <button onClick={() => setSub('mutasi')} className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === 'mutasi' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
           Mutasi Bank &amp; Impor Koran
         </button>
       </div>

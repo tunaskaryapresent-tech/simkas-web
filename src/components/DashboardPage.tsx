@@ -95,7 +95,7 @@ export function DashboardPage({
   return (
     <section className="page-section space-y-5">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/90 backdrop-blur-md px-5 py-4 rounded-3xl shadow-sm border border-slate-200/70">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/90 backdrop-blur-md px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200/70">
         <div>
           <h2 className="text-base sm:text-lg font-extrabold text-[#0f294a] tracking-tight">
             Dashboard Tahun Anggaran {activeYear}
@@ -104,11 +104,11 @@ export function DashboardPage({
             Ringkasan APBN, Dana Hibah, Realisasi Program PMK (WA &amp; CQ), dan Aktivitas Kas.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <select
             value={period}
             onChange={(e) => onPeriodChange(e.target.value)}
-            className="text-xs bg-sky-50/70 border border-slate-200 rounded-full px-3.5 py-2 font-semibold text-[#0f294a] focus:outline-none focus:ring-2 focus:ring-sky-400"
+            className="flex-1 sm:flex-none text-xs bg-sky-50/70 border border-slate-200 rounded-full px-3.5 py-2 font-semibold text-[#0f294a] focus:outline-none focus:ring-2 focus:ring-sky-400"
           >
             <option value="all">Sepanjang Tahun</option>
             <option value="quarter">Triwulan Ini</option>
@@ -126,8 +126,8 @@ export function DashboardPage({
       </div>
 
       {/* Row 1: 4 Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="modern-card bg-gradient-to-br from-white via-white to-sky-50/70 p-4 rounded-3xl border border-slate-200/70 shadow-sm flex items-center space-x-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="modern-card bg-gradient-to-br from-white via-white to-sky-50/70 p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm flex items-center space-x-3.5">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-sky-500/25">
             <Wallet className="w-5 h-5" />
           </div>
@@ -170,7 +170,7 @@ export function DashboardPage({
       </div>
 
       {/* Row 2: APBN Gradient Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0f294a] via-[#0284c7] to-[#38bdf8] p-6 text-white shadow-lg shadow-sky-900/15">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f294a] via-[#0284c7] to-[#38bdf8] p-4 sm:p-6 text-white shadow-lg shadow-sky-900/15">
         <div className="pointer-events-none absolute -right-10 -top-12 w-48 h-48 rounded-full bg-white/15 blur-2xl" />
         <div className="pointer-events-none absolute left-1/3 -bottom-16 w-44 h-44 rounded-full bg-sky-300/20 blur-2xl" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -178,7 +178,7 @@ export function DashboardPage({
             <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
               Pagu APBN
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold tracking-tight">{formatRupiah(stats.paguApbn)}</div>
+            <div className="text-xl sm:text-3xl font-extrabold tracking-tight break-words">{formatRupiah(stats.paguApbn)}</div>
             <div className="flex items-center space-x-3 text-xs">
               <span className="text-white/90">Realisasi APBN</span>
               <span className="px-2 py-0.5 rounded-full bg-white/20 font-bold text-white">{pctApbn}%</span>
@@ -190,26 +190,26 @@ export function DashboardPage({
               />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0 lg:pr-24">
-            <div className="bg-slate-950/35 backdrop-blur-md border border-white/20 px-5 py-3.5 rounded-2xl text-center min-w-[155px]">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0 lg:pr-24">
+            <div className="bg-slate-950/35 backdrop-blur-md border border-white/20 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px]">
               <div className="text-[11px] text-sky-200 font-medium">Realisasi</div>
-              <div className="text-base sm:text-lg font-extrabold mt-0.5">{formatRupiah(stats.realisasiApbn)}</div>
+              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">{formatRupiah(stats.realisasiApbn)}</div>
             </div>
-            <div className="bg-gradient-to-br from-amber-300 to-yellow-400 text-[#0f294a] px-5 py-3.5 rounded-2xl text-center min-w-[155px] shadow-md">
+            <div className="bg-gradient-to-br from-amber-300 to-yellow-400 text-[#0f294a] px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px] shadow-md">
               <div className="text-[11px] font-bold">Sisa Anggaran</div>
-              <div className="text-base sm:text-lg font-extrabold mt-0.5">
+              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">
                 {formatRupiah(Math.max(0, stats.paguApbn - stats.realisasiApbn))}
               </div>
             </div>
           </div>
         </div>
-        <div className="hidden sm:flex absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none items-center justify-center w-24 h-24 rounded-full bg-white/10 border border-white/20">
+        <div className="hidden lg:flex absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none items-center justify-center w-24 h-24 rounded-full bg-white/10 border border-white/20">
           <PieChart className="w-12 h-12 text-white/60" />
         </div>
       </div>
 
       {/* Row 3: Hibah Gradient Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#065f46] via-[#0d9488] to-[#2dd4bf] p-6 text-white shadow-lg shadow-emerald-900/15">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#065f46] via-[#0d9488] to-[#2dd4bf] p-4 sm:p-6 text-white shadow-lg shadow-emerald-900/15">
         <div className="pointer-events-none absolute -right-10 -top-12 w-48 h-48 rounded-full bg-white/15 blur-2xl" />
         <div className="pointer-events-none absolute left-1/3 -bottom-16 w-44 h-44 rounded-full bg-emerald-300/20 blur-2xl" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -217,7 +217,7 @@ export function DashboardPage({
             <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
               Pagu Hibah
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold tracking-tight">{formatRupiah(stats.paguHibah)}</div>
+            <div className="text-xl sm:text-3xl font-extrabold tracking-tight break-words">{formatRupiah(stats.paguHibah)}</div>
             <div className="flex items-center space-x-3 text-xs">
               <span className="text-white/90">Realisasi Hibah</span>
               <span className="px-2 py-0.5 rounded-full bg-white/20 font-bold text-white">{pctHibah}%</span>
@@ -229,20 +229,20 @@ export function DashboardPage({
               />
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0 lg:pr-24">
-            <div className="bg-emerald-950/40 backdrop-blur-md border border-white/20 px-5 py-3.5 rounded-2xl text-center min-w-[155px]">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0 lg:pr-24">
+            <div className="bg-emerald-950/40 backdrop-blur-md border border-white/20 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px]">
               <div className="text-[11px] text-emerald-100 font-medium">Realisasi</div>
-              <div className="text-base sm:text-lg font-extrabold mt-0.5">{formatRupiah(stats.realisasiHibah)}</div>
+              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">{formatRupiah(stats.realisasiHibah)}</div>
             </div>
-            <div className="bg-gradient-to-br from-amber-300 to-yellow-400 text-[#0f294a] px-5 py-3.5 rounded-2xl text-center min-w-[155px] shadow-md">
+            <div className="bg-gradient-to-br from-amber-300 to-yellow-400 text-[#0f294a] px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px] shadow-md">
               <div className="text-[11px] font-bold">Sisa Anggaran</div>
-              <div className="text-base sm:text-lg font-extrabold mt-0.5">
+              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">
                 {formatRupiah(Math.max(0, stats.paguHibah - stats.realisasiHibah))}
               </div>
             </div>
           </div>
         </div>
-        <div className="hidden sm:flex absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none items-center justify-center w-24 h-24 rounded-full bg-white/10 border border-white/20">
+        <div className="hidden lg:flex absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none items-center justify-center w-24 h-24 rounded-full bg-white/10 border border-white/20">
           <Coins className="w-12 h-12 text-white/60" />
         </div>
       </div>
@@ -356,16 +356,16 @@ export function DashboardPage({
         </div>
       </div>
 
-      {/* Row 5: Cash / GU / Monthly Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="modern-card bg-white/95 p-4 rounded-3xl border border-slate-200/70 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Persentase Realisasi Total</span>
-            <span className="w-7 h-7 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center">
-              <Percent className="w-3.5 h-3.5" />
+      {/* Row 5: Cash / GU / Monthly Stats (2x2 on mobile!) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="modern-card bg-white/95 p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 font-medium">
+            <span className="truncate">Realisasi Total</span>
+            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+              <Percent className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </span>
           </div>
-          <div className="text-xl font-extrabold text-[#0f294a] mt-1">{pctTotal}%</div>
+          <div className="text-lg sm:text-xl font-extrabold text-[#0f294a] mt-1">{pctTotal}%</div>
           <div className="w-full bg-sky-100 h-2 rounded-full mt-2 overflow-hidden">
             <div
               className="bg-gradient-to-r from-sky-500 to-blue-600 h-2 rounded-full"
@@ -373,35 +373,35 @@ export function DashboardPage({
             />
           </div>
         </div>
-        <div className="modern-card bg-white/95 p-4 rounded-3xl border border-slate-200/70 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Total Saldo Rekening</span>
-            <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-              <Building2 className="w-3.5 h-3.5" />
+        <div className="modern-card bg-white/95 p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 font-medium">
+            <span className="truncate">Saldo Rekening</span>
+            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+              <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </span>
           </div>
-          <div className="text-xl font-extrabold text-emerald-700 mt-1">{formatRupiah(stats.totalSaldoRekening)}</div>
-          <div className="text-[11px] text-slate-500 mt-1">{stats.jumlahRekening} Rekening Aktif</div>
+          <div className="text-sm sm:text-xl font-extrabold text-emerald-700 mt-1 truncate">{formatRupiah(stats.totalSaldoRekening)}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-500 mt-1 truncate">{stats.jumlahRekening} Rekening Aktif</div>
         </div>
-        <div className="modern-card bg-white/95 p-4 rounded-3xl border border-slate-200/70 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Jumlah GU Dibuat</span>
-            <span className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center">
-              <Layers className="w-3.5 h-3.5" />
+        <div className="modern-card bg-white/95 p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 font-medium">
+            <span className="truncate">Jumlah GU</span>
+            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+              <Layers className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </span>
           </div>
-          <div className="text-xl font-extrabold text-[#0f294a] mt-1">{stats.jumlahGu} GU</div>
-          <div className="text-[11px] text-sky-600 mt-1">Khusus Sumber Dana APBN</div>
+          <div className="text-lg sm:text-xl font-extrabold text-[#0f294a] mt-1">{stats.jumlahGu} GU</div>
+          <div className="text-[10px] sm:text-[11px] text-sky-600 mt-1 truncate">Khusus APBN</div>
         </div>
-        <div className="modern-card bg-white/95 p-4 rounded-3xl border border-slate-200/70 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Transaksi Bulan Berjalan</span>
-            <span className="w-7 h-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center">
-              <CalendarCheck className="w-3.5 h-3.5" />
+        <div className="modern-card bg-white/95 p-3.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 font-medium">
+            <span className="truncate">Bulan Berjalan</span>
+            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <CalendarCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </span>
           </div>
-          <div className="text-xl font-extrabold text-[#0f294a] mt-1">{formatRupiah(stats.currentMonthTxAmount)}</div>
-          <div className="text-[11px] text-slate-500 mt-1">{stats.currentMonthTxCount} Transaksi tercatat</div>
+          <div className="text-sm sm:text-xl font-extrabold text-[#0f294a] mt-1 truncate">{formatRupiah(stats.currentMonthTxAmount)}</div>
+          <div className="text-[10px] sm:text-[11px] text-slate-500 mt-1 truncate">{stats.currentMonthTxCount} Transaksi</div>
         </div>
       </div>
 

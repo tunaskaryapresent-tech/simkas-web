@@ -22,6 +22,22 @@ body {
   background: #94a3b8;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.mobile-scroll-table {
+  -webkit-overflow-scrolling: touch;
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 .simkas-nav-btn {
   display: flex;
   align-items: center;

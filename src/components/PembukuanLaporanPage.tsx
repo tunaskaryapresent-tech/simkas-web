@@ -99,7 +99,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
           {([
             ['bku', 'Buku Kas Umum'],
             ['pajak', 'Buku Pembantu Pajak'],
@@ -109,7 +109,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             <button
               key={k}
               onClick={() => setBookSub(k)}
-              className={`simkas-subtab-btn px-3 py-2 ${
+              className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
                 bookSub === k
                   ? 'simkas-subtab-btn-active font-semibold text-white'
                   : 'font-medium text-slate-600 hover:bg-sky-50'
@@ -361,8 +361,8 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         </div>
       </div>
 
-      {/* Exact 7 sub-tabs matching original index.html */}
-      <div className="no-print flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      {/* Exact 7 sub-tabs matching original index.html (horizontal scroll on mobile) */}
+      <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
         {([
           ['lra', 'Realisasi Anggaran'],
           ['program', 'Per Program (WA vs CQ)'],
@@ -375,7 +375,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
           <button
             key={k}
             onClick={() => setLapSub(k)}
-            className={`simkas-subtab-btn px-3 py-2 ${
+            className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               lapSub === k
                 ? 'simkas-subtab-btn-active font-semibold text-white'
                 : 'font-medium text-slate-600 hover:bg-sky-50'
