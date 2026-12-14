@@ -1,0 +1,544 @@
+'use client';
+
+import { useState } from 'react';
+import { DownloadCloud, FileDiff, FileSpreadsheet, Plus, X } from 'lucide-react';
+import { formatRupiah, getPaguSisaMeta } from '@/lib/format';
+import type { AppDataPayload, DipaItem } from '@/lib/types';
+
+interface Props {
+  appData: AppDataPayload;
+  activeYear: string;
+  onRefresh: () => void;
+  showBanner: (type: 'success' | 'warning' | 'error', title: string, msg: string) => void;
+}
+
+export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Props) {
+  const [sub, setSub] = useState<'daftar' | 'monitoring'>('daftar');
+  const [search, setSearch] = useState('');
+  const [listFilter, setListFilter] = useState<'ALL' | 'APBN' | 'HIBAH' | 'WA' | 'CQ'>('ALL');
+  const [saving, setSaving] = useState(false);
+
+  // Modals
+  const [dipaModal, setDipaModal] = useState<Partial<DipaItem> | null>(null);
+  const [revisiModal, setRevisiModal] = useState(false);
+  const [rkbModal, setRkbModal] = useState(false);
+
+  // Revisi state
+  const [revId, setRevId] = useState<string>('');
+  const [revNilai, setRevNilai] = useState('0');
+  const [revAlasan, setRevAlasan] = useState('');
+
+  // RKB state
+  const [rkbTahun, setRkbTahun] = useState(activeYear);
+  const [rkbSumber, setRkbSumber] = useState('APBN');
+  const [rkbProg, setRkbProg] = useState('AUTO');
+  const [rkbText, setRkbText] = useState('');
+
+  const baseList = appData.dipa.filter((d) => {
+    const matchYear = String(d.tahun) === String(activeYear);
+    const q = search.toLowerCase();
+    const matchQ =
+      !q ||
+      d.code.toLowerCase().includes(q) ||
+      d.description.toLowerCase().includes(q) ||
+      `${d.kodeProgram} ${d.sumberDana}`.toLowerCase().includes(q);
+    return matchYear && matchQ;
+  });
+
+  const filteredList = baseList.filter((d) => {
+    if (listFilter === 'APBN') return d.sumberDana === 'APBN';
+    if (listFilter === 'HIBAH') return d.sumberDana === 'HIBAH';
+    if (listFilter === 'WA') return d.kodeProgram === 'WA';
+    if (listFilter === 'CQ') return d.kodeProgram === 'CQ';
+    return true;
+  });
+
+  const totAwal = filteredList.reduce((a, b) => a + b.paguAwal, 0);
+  const totRev = filteredList.reduce((a, b) => a + b.revisi, 0);
+  const totAkhir = filteredList.reduce((a, b) => a + b.paguAkhir, 0);
+  const totReal = filteredList.reduce((a, b) => a + b.realization, 0);
+  const totSisa = filteredList.reduce((a, b) => a + b.remaining, 0);
+  const totMeta = getPaguSisaMeta(totAkhir, totSisa, totReal);
+
+  async function submitDipa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dipaModal) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/dipa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dipaModal),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        setDipaModal(null);
+        showBanner('success', 'Berhasil', json.message);
+        onRefresh();
+      } else {
+        showBanner('error', 'Gagal', json.message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteDipa(id: number) {
+    if (!confirm('Yakin ingin menghapus pos anggaran ini?')) return;
+    const res = await fetch(`/api/dipa?id=${id}`, { method: 'DELETE' });
+    const json = await res.json();
+    if (json.ok) {
+      showBanner('success', 'Berhasil', json.message);
+      onRefresh();
+    } else {
+      showBanner('error', 'Gagal', json.message);
+    }
+  }
+
+  async function submitRevisi(e: React.FormEvent) {
+    e.preventDefault();
+    const d = baseList.find((x) => String(x.id) === revId);
+    if (!d) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/dipa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...d,
+          revisi: parseFloat(revNilai) || 0,
+          alasanRevisi: revAlasan,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        setRevisiModal(false);
+        showBanner('success', 'Berhasil', json.message);
+        onRefresh();
+      } else {
+        showBanner('error', 'Gagal', json.message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitRkb(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/dipa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'importRkb',
+          tahun: rkbTahun,
+          sumberDana: rkbSumber,
+          defaultProgram: rkbProg,
+          rawText: rkbText,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        setRkbModal(false);
+        setRkbText('');
+        showBanner('success', 'Impor RKB Berhasil', json.message);
+        onRefresh();
+      } else {
+        showBanner('warning', 'Perhatian Impor RKB', json.message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const buckets = [
+    { prog: 'WA', sumber: 'APBN', title: 'Program WA • APBN', sub: 'Dukungan Manajemen (Rupiah Murni)', badgeCls: 'bg-[#0f294a] text-white' },
+    { prog: 'CQ', sumber: 'APBN', title: 'Program CQ • APBN', sub: 'Penyelenggaraan Pemilu (Rupiah Murni)', badgeCls: 'bg-indigo-600 text-white' },
+    { prog: 'WA', sumber: 'HIBAH', title: 'Program WA • HIBAH', sub: 'Dukungan Manajemen (Dana Hibah)', badgeCls: 'bg-emerald-700 text-white' },
+    { prog: 'CQ', sumber: 'HIBAH', title: 'Program CQ • HIBAH', sub: 'Penyelenggaraan Pemilu (Dana Hibah)', badgeCls: 'bg-teal-600 text-white' },
+  ];
+
+  return (
+    <section className="space-y-5">
+      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Anggaran</h2>
+          <p className="text-xs text-slate-500">Input pagu, daftar anggaran, revisi pagu, serta monitoring sisa pagu APBN dan Hibah.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari kode atau uraian akun..."
+            className="text-xs px-3.5 py-2 bg-sky-50/70 border border-sky-200 rounded-full w-56 focus:outline-none focus:ring-2 focus:ring-sky-400"
+          />
+          <button
+            onClick={() => setRkbModal(true)}
+            className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center space-x-1.5"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Impor RKB</span>
+          </button>
+          <button
+            onClick={() => {
+              if (baseList.length === 0) {
+                showBanner('warning', 'Anggaran Kosong', 'Belum ada data anggaran pada TA aktif.');
+                return;
+              }
+              setRevId(String(baseList[0].id));
+              setRevNilai(String(baseList[0].revisi));
+              setRevAlasan('');
+              setRevisiModal(true);
+            }}
+            className="bg-gradient-to-r from-sky-500 to-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center space-x-1.5"
+          >
+            <FileDiff className="w-4 h-4" />
+            <span>Input Revisi</span>
+          </button>
+          <button
+            onClick={() =>
+              setDipaModal({
+                code: '',
+                description: '',
+                classification: '',
+                paguAwal: 0,
+                revisi: 0,
+                tahun: activeYear,
+                sumberDana: 'APBN',
+                kodeProgram: 'WA',
+                jenisBelanja: '52 - Belanja Barang',
+                akunJurnal: '',
+              })
+            }
+            className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center space-x-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Input Pagu</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        <button
+          onClick={() => setSub('daftar')}
+          className={`px-3 py-2 rounded-xl ${sub === 'daftar' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
+        >
+          Daftar Anggaran
+        </button>
+        <button
+          onClick={() => setSub('monitoring')}
+          className={`px-3 py-2 rounded-xl ${sub === 'monitoring' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
+        >
+          Monitoring Sisa Pagu
+        </button>
+      </div>
+
+      <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs">
+        {sub === 'daftar' ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['ALL', 'APBN', 'HIBAH', 'WA', 'CQ'] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setListFilter(f)}
+                  className={`px-3 py-1.5 rounded-xl font-semibold ${listFilter === f ? 'bg-[#0f294a] text-white' : 'bg-sky-50 text-slate-600'}`}
+                >
+                  {f === 'ALL' ? `Semua (${baseList.length})` : f === 'WA' ? 'Program WA' : f === 'CQ' ? 'Program CQ' : f}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3 bg-sky-50 rounded-xl"><div className="text-slate-500">Pagu Awal</div><div className="font-bold text-[#0f294a]">{formatRupiah(totAwal)}</div></div>
+              <div className="p-3 bg-sky-50 rounded-xl"><div className="text-slate-500">Total Revisi</div><div className="font-bold text-sky-700">{formatRupiah(totRev)}</div></div>
+              <div className="p-3 bg-sky-50 rounded-xl"><div className="text-slate-500">Pagu Akhir</div><div className="font-bold text-[#0f294a]">{formatRupiah(totAkhir)}</div></div>
+              <div className="p-3 bg-emerald-50 rounded-xl">
+                <div className="text-slate-500">Sisa Anggaran</div>
+                <div className={`font-bold ${totMeta.textCls}`}>{formatRupiah(totSisa)}</div>
+                <div className={`text-[11px] font-bold ${totMeta.textCls}`}>Sisa {totMeta.pctSisaText} lagi</div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-sky-50 text-[#0f294a]">
+                    <th className="py-2 px-3">Kode Akun</th>
+                    <th className="py-2 px-3">Uraian &amp; Akun Jurnal</th>
+                    <th className="py-2 px-3">Program</th>
+                    <th className="py-2 px-3">Sumber</th>
+                    <th className="py-2 px-3 text-right">Pagu Awal</th>
+                    <th className="py-2 px-3 text-right">Revisi</th>
+                    <th className="py-2 px-3 text-right">Pagu Akhir</th>
+                    <th className="py-2 px-3 text-right">Realisasi</th>
+                    <th className="py-2 px-3 text-right">Sisa &amp; % Lagi</th>
+                    <th className="py-2 px-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredList.length === 0 ? (
+                    <tr><td colSpan={10} className="py-6 text-center text-slate-400">Tidak ada data anggaran.</td></tr>
+                  ) : (
+                    filteredList.map((d) => {
+                      const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
+                      return (
+                        <tr key={d.id} className="border-b border-slate-100 hover:bg-sky-50/40">
+                          <td className="py-2.5 px-3 font-mono font-bold text-[#0f294a]">
+                            {d.code}
+                            <div className="text-[10px] font-sans font-normal text-slate-400">{d.jenisBelanja}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div>{d.description}</div>
+                            <div className="text-[10px] text-sky-700">Jurnal: {d.akunJurnal}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${d.kodeProgram === 'CQ' ? 'bg-indigo-100 text-indigo-800' : 'bg-[#0f294a] text-white'}`}>
+                              {d.kodeProgram}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${d.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-[#0f294a]'}`}>
+                              {d.sumberDana}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">{formatRupiah(d.paguAwal)}</td>
+                          <td className="py-2.5 px-3 text-right text-sky-700">{formatRupiah(d.revisi)}</td>
+                          <td className="py-2.5 px-3 text-right font-bold">{formatRupiah(d.paguAkhir)}</td>
+                          <td className="py-2.5 px-3 text-right text-emerald-700 font-semibold">
+                            {formatRupiah(d.realization)}
+                            <div className="text-[10px] font-normal text-slate-400">{meta.pctPakaiText} terpakai</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right min-w-[140px]">
+                            <div className={`font-bold ${meta.textCls}`}>{formatRupiah(d.remaining)}</div>
+                            <div className={`text-[10px] font-bold ${meta.textCls}`}>Sisa {meta.pctSisaText} lagi</div>
+                            <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+                              <div className={`${meta.barCls} h-1.5 rounded-full`} style={{ width: `${meta.barWidth}%` }} />
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap space-x-2">
+                            <button onClick={() => setDipaModal({ ...d })} className="text-sky-600 hover:underline">Edit</button>
+                            <button onClick={() => deleteDipa(d.id)} className="text-red-600 hover:underline">Hapus</button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              {buckets.map((b) => {
+                const items = baseList.filter((d) => d.kodeProgram === b.prog && d.sumberDana === b.sumber);
+                const bPagu = items.reduce((a, x) => a + x.paguAkhir, 0);
+                const bReal = items.reduce((a, x) => a + x.realization, 0);
+                const bSisa = bPagu - bReal;
+                const bMeta = getPaguSisaMeta(bPagu, bSisa, bReal);
+                return (
+                  <div key={b.title} className="p-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-sky-50/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${b.badgeCls}`}>{b.title}</span>
+                      <span className="text-[11px] text-slate-500 font-semibold">{items.length} Akun</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">{b.sub}</div>
+                    <div className="pt-1">
+                      <div className="text-xs text-slate-500">Sisa Pagu:</div>
+                      <div className={`text-base font-extrabold ${bMeta.textCls}`}>{formatRupiah(bSisa)}</div>
+                      <div className={`text-[11px] font-bold ${bMeta.textCls}`}>
+                        Sisa {bMeta.pctSisaText} lagi <span className="text-slate-400 font-normal">dari {formatRupiah(bPagu)}</span>
+                      </div>
+                    </div>
+                    <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                      <div className={`${bMeta.barCls} h-2 rounded-full`} style={{ width: `${bMeta.barWidth}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Input/Edit DIPA */}
+      {dipaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div className="bg-gradient-to-r from-[#0f294a] to-[#1e40af] text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="font-bold text-sm">Formulir Pagu Anggaran &amp; Pemetaan Jurnal</h3>
+              <button onClick={() => setDipaModal(null)}><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={submitDipa} className="p-6 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Kode Akun *</label>
+                  <input required value={dipaModal.code || ''} onChange={(e) => setDipaModal({ ...dipaModal, code: e.target.value })} placeholder="521111" className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-mono font-bold" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Program</label>
+                  <select value={dipaModal.kodeProgram || 'WA'} onChange={(e) => setDipaModal({ ...dipaModal, kodeProgram: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-bold">
+                    <option value="WA">WA</option>
+                    <option value="CQ">CQ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Sumber</label>
+                  <select value={dipaModal.sumberDana || 'APBN'} onChange={(e) => setDipaModal({ ...dipaModal, sumberDana: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-semibold">
+                    <option value="APBN">APBN</option>
+                    <option value="HIBAH">HIBAH</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Tahun</label>
+                  <input value={dipaModal.tahun || activeYear} onChange={(e) => setDipaModal({ ...dipaModal, tahun: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-semibold" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Jenis Belanja</label>
+                  <select value={dipaModal.jenisBelanja || '52 - Belanja Barang'} onChange={(e) => setDipaModal({ ...dipaModal, jenisBelanja: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg">
+                    <option value="51 - Belanja Pegawai">51 - Belanja Pegawai</option>
+                    <option value="52 - Belanja Barang">52 - Belanja Barang</option>
+                    <option value="53 - Belanja Modal">53 - Belanja Modal</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Uraian Akun *</label>
+                  <input required value={dipaModal.description || ''} onChange={(e) => setDipaModal({ ...dipaModal, description: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Klasifikasi</label>
+                  <input value={dipaModal.classification || ''} onChange={(e) => setDipaModal({ ...dipaModal, classification: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Pemetaan Akun Jurnal</label>
+                  <input value={dipaModal.akunJurnal || ''} onChange={(e) => setDipaModal({ ...dipaModal, akunJurnal: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Pagu Awal (Rp) *</label>
+                  <input type="number" min="0" required value={dipaModal.paguAwal ?? 0} onChange={(e) => setDipaModal({ ...dipaModal, paguAwal: parseFloat(e.target.value) || 0 })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-bold text-[#0f294a]" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Revisi (+/- Rp)</label>
+                  <input type="number" value={dipaModal.revisi ?? 0} onChange={(e) => setDipaModal({ ...dipaModal, revisi: parseFloat(e.target.value) || 0 })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-bold text-sky-700" />
+                </div>
+              </div>
+              <div className="pt-3 border-t flex justify-end space-x-2">
+                <button type="button" onClick={() => setDipaModal(null)} className="px-4 py-2 bg-slate-100 rounded-xl font-medium">Batal</button>
+                <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0f294a] hover:bg-sky-800 text-white font-semibold rounded-xl">
+                  {saving ? 'Menyimpan...' : 'Simpan Anggaran'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Revisi */}
+      {revisiModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+            <div className="bg-gradient-to-r from-[#0f294a] to-[#0284c7] text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="font-bold text-sm">Input Revisi Anggaran (TA {activeYear})</h3>
+              <button onClick={() => setRevisiModal(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={submitRevisi} className="p-6 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Pilih Akun Anggaran *</label>
+                <select
+                  value={revId}
+                  onChange={(e) => {
+                    setRevId(e.target.value);
+                    const found = baseList.find((x) => String(x.id) === e.target.value);
+                    if (found) setRevNilai(String(found.revisi));
+                  }}
+                  className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg"
+                >
+                  {baseList.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      [{d.kodeProgram}] {d.code} - {d.description} ({formatRupiah(d.paguAwal)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Nilai Revisi (+/- Rp) *</label>
+                <input type="number" required value={revNilai} onChange={(e) => setRevNilai(e.target.value)} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-bold text-[#0f294a]" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Alasan Revisi *</label>
+                <input required value={revAlasan} onChange={(e) => setRevAlasan(e.target.value)} placeholder="Revisi POK / Pergeseran antar akun" className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              </div>
+              <div className="pt-3 border-t flex justify-end space-x-2">
+                <button type="button" onClick={() => setRevisiModal(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-medium">Batal</button>
+                <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0f294a] text-white font-semibold rounded-xl">
+                  {saving ? 'Menyimpan...' : 'Simpan Revisi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Impor RKB */}
+      {rkbModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200">
+            <div className="bg-gradient-to-r from-[#0f294a] to-[#059669] text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="font-bold text-sm">Impor RKB Anggaran (Paste Excel / Tabel)</h3>
+              <button onClick={() => setRkbModal(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={submitRkb} className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Tahun RKB</label>
+                  <input required value={rkbTahun} onChange={(e) => setRkbTahun(e.target.value)} className="w-full px-3 py-2 bg-sky-50 border rounded-lg font-bold" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Sumber Dana</label>
+                  <select value={rkbSumber} onChange={(e) => setRkbSumber(e.target.value)} className="w-full px-3 py-2 bg-sky-50 border rounded-lg font-semibold">
+                    <option value="APBN">APBN</option>
+                    <option value="HIBAH">HIBAH</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Program Default</label>
+                  <select value={rkbProg} onChange={(e) => setRkbProg(e.target.value)} className="w-full px-3 py-2 bg-sky-50 border rounded-lg font-semibold">
+                    <option value="AUTO">Deteksi Otomatis (WA &amp; CQ)</option>
+                    <option value="WA">Semua ke WA</option>
+                    <option value="CQ">Semua ke CQ</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Paste Baris Akun &amp; Pagu dari Excel / PDF</label>
+                <textarea
+                  rows={7}
+                  required
+                  value={rkbText}
+                  onChange={(e) => setRkbText(e.target.value)}
+                  placeholder={'076.01.WA Dukungan Manajemen\n521111\tBelanja Keperluan Perkantoran\t72.000.000'}
+                  className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-mono text-[11px]"
+                />
+              </div>
+              <div className="pt-3 border-t flex justify-end space-x-2">
+                <button type="button" onClick={() => setRkbModal(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-medium">Batal</button>
+                <button disabled={saving} type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl flex items-center space-x-1.5">
+                  <DownloadCloud className="w-4 h-4" />
+                  <span>{saving ? 'Mengimpor...' : 'Proses Impor RKB'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,534 @@
+'use client';
+
+import { useState } from 'react';
+import { FileSpreadsheet, X } from 'lucide-react';
+import { formatRupiah } from '@/lib/format';
+import type { AppDataPayload } from '@/lib/types';
+
+interface Props {
+  appData: AppDataPayload;
+  activeYear: string;
+  onRefresh: () => void;
+  showBanner: (type: 'success' | 'warning' | 'error', title: string, msg: string) => void;
+}
+
+export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: Props) {
+  const [sub, setSub] = useState<'satker' | 'tahun' | 'sumber' | 'kegiatan' | 'rekening' | 'penyedia' | 'pmk'>('satker');
+  const [saving, setSaving] = useState(false);
+
+  // Satker form
+  const [satkerName, setSatkerName] = useState(appData.satker.name);
+  const [satkerCode, setSatkerCode] = useState(appData.satker.code);
+  const [satkerAddress, setSatkerAddress] = useState(appData.satker.address);
+  const [satkerYear, setSatkerYear] = useState(activeYear);
+
+  // Tahun form
+  const [editTahunId, setEditTahunId] = useState<number | null>(null);
+  const [tahunVal, setTahunVal] = useState('');
+  const [tahunStatus, setTahunStatus] = useState('Aktif');
+  const [tahunBatas, setTahunBatas] = useState('0');
+  const [tahunKet, setTahunKet] = useState('');
+
+  // Sumber Dana form
+  const [sdKode, setSdKode] = useState('');
+  const [sdNama, setSdNama] = useState('');
+  const [sdTipe, setSdTipe] = useState('APBN');
+  const [sdKet, setSdKet] = useState('');
+
+  // Kegiatan form
+  const [kegKode, setKegKode] = useState('');
+  const [kegNama, setKegNama] = useState('');
+  const [kegProg, setKegProg] = useState('WA - Program Dukungan Manajemen (076.01.WA)');
+  const [kegTahun, setKegTahun] = useState(activeYear);
+
+  // Rekening form
+  const [rekNo, setRekNo] = useState('');
+  const [rekBank, setRekBank] = useState('');
+  const [rekNama, setRekNama] = useState('');
+  const [rekSumber, setRekSumber] = useState('APBN');
+  const [rekSaldo, setRekSaldo] = useState('0');
+
+  // Penyedia form
+  const [supKode, setSupKode] = useState('');
+  const [supNama, setSupNama] = useState('');
+  const [supNpwp, setSupNpwp] = useState('');
+  const [supAlamat, setSupAlamat] = useState('');
+  const [supKontak, setSupKontak] = useState('');
+
+  // CSV modal
+  const [showCsv, setShowCsv] = useState(false);
+  const [csvTarget, setCsvTarget] = useState('dipa');
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+
+  async function postMaster(body: Record<string, unknown>) {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/master', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        showBanner('success', 'Berhasil', json.message);
+        onRefresh();
+      } else {
+        showBanner('error', 'Gagal', json.message || 'Gagal menyimpan');
+      }
+      return json;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveSatker(e: React.FormEvent) {
+    e.preventDefault();
+    await postMaster({
+      action: 'saveSatker',
+      satkerName,
+      satkerCode,
+      satkerAddress,
+      activeFiscalYear: satkerYear,
+    });
+  }
+
+  async function handleSaveTahun(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await postMaster({
+      action: 'saveItem',
+      type: 'tahun',
+      id: editTahunId,
+      tahun: tahunVal,
+      status: tahunStatus,
+      batasSekaliGu: parseFloat(tahunBatas) || 0,
+      keterangan: tahunKet,
+    });
+    if (res?.ok) {
+      setEditTahunId(null);
+      setTahunVal('');
+      setTahunBatas('0');
+      setTahunKet('');
+    }
+  }
+
+  async function handleDelete(type: string, id: number) {
+    if (!confirm('Yakin menghapus data master ini?')) return;
+    await postMaster({ action: 'deleteItem', type, id });
+  }
+
+  async function handleImportCsv() {
+    if (!csvFile) {
+      showBanner('warning', 'Pilih File', 'Silakan pilih file CSV terlebih dahulu.');
+      return;
+    }
+    const text = await csvFile.text();
+    const res = await postMaster({ action: 'importCsv', target: csvTarget, fileContent: text });
+    if (res?.ok) {
+      setShowCsv(false);
+      setCsvFile(null);
+    }
+  }
+
+  const tabs = [
+    ['satker', 'Identitas Satker'],
+    ['tahun', 'Tahun Anggaran'],
+    ['sumber', 'Sumber Dana'],
+    ['kegiatan', 'Kegiatan & Program'],
+    ['rekening', 'Rekening Bank'],
+    ['penyedia', 'Data Penyedia'],
+    ['pmk', 'Referensi PMK (WA/CQ)'],
+  ] as const;
+
+  return (
+    <section className="space-y-5">
+      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#0f294a]">Master Data Aplikasi</h2>
+          <p className="text-xs text-slate-500">
+            Kelola identitas satker, tahun anggaran, sumber dana, kegiatan, rekening bank, penyedia, dan impor CSV.
+          </p>
+        </div>
+        <button
+          onClick={() => setShowCsv(true)}
+          className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center space-x-1.5 transition"
+        >
+          <FileSpreadsheet className="w-4 h-4" />
+          <span>Impor Master CSV/Excel</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        {tabs.map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setSub(k)}
+            className={`px-3 py-2 rounded-xl transition ${
+              sub === k
+                ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white shadow-sm'
+                : 'font-medium text-slate-600 hover:bg-sky-50'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs">
+        {sub === 'satker' && (
+          <form onSubmit={handleSaveSatker} className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+            <h3 className="md:col-span-2 font-bold text-sm text-[#0f294a]">Identitas Satuan Kerja &amp; Tahun Anggaran Aktif</h3>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Nama Satker</label>
+              <input value={satkerName} onChange={(e) => setSatkerName(e.target.value)} required className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Kode Satker</label>
+              <input value={satkerCode} onChange={(e) => setSatkerCode(e.target.value)} required className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg font-mono" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block font-semibold text-slate-700 mb-1">Alamat Satker</label>
+              <input value={satkerAddress} onChange={(e) => setSatkerAddress(e.target.value)} className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Tahun Anggaran Aktif Default</label>
+              <input value={satkerYear} onChange={(e) => setSatkerYear(e.target.value)} required className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg" />
+            </div>
+            <div className="md:col-span-2 flex justify-end">
+              <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0f294a] hover:bg-sky-800 text-white font-semibold rounded-xl">
+                {saving ? 'Menyimpan...' : 'Simpan Identitas Satker'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {sub === 'tahun' && (
+          <div className="space-y-4">
+            <form onSubmit={handleSaveTahun} className="p-4 bg-sky-50/60 border border-sky-200 rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Tahun *</label>
+                <input value={tahunVal} onChange={(e) => setTahunVal(e.target.value)} required placeholder="2027" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Status</label>
+                <select value={tahunStatus} onChange={(e) => setTahunStatus(e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                  <option value="Ditutup">Ditutup</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Batas Sekali GU (Rp)</label>
+                <input type="number" min="0" value={tahunBatas} onChange={(e) => setTahunBatas(e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-[#0f294a]" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Keterangan</label>
+                <input value={tahunKet} onChange={(e) => setTahunKet(e.target.value)} placeholder="Keterangan TA" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg" />
+              </div>
+              <button disabled={saving} type="submit" className="w-full bg-[#0f294a] hover:bg-sky-800 text-white font-semibold rounded-lg px-3 py-2">
+                {editTahunId ? 'Update Tahun' : 'Simpan Tahun'}
+              </button>
+            </form>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-sky-50 text-[#0f294a]">
+                    <th className="py-2 px-3">Tahun</th>
+                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">Batas Sekali GU</th>
+                    <th className="py-2 px-3">Keterangan</th>
+                    <th className="py-2 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appData.years.map((y) => (
+                    <tr key={y.id} className="border-b border-slate-100 hover:bg-sky-50/40">
+                      <td className="py-2.5 px-3 font-bold text-[#0f294a]">{y.tahun}</td>
+                      <td className="py-2.5 px-3">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${y.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                          {y.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-bold text-[#0f294a]">
+                        {y.batasSekaliGu > 0 ? formatRupiah(y.batasSekaliGu) : 'Rp 0 (Belum Ditetapkan)'}
+                      </td>
+                      <td className="py-2.5 px-3">{y.keterangan}</td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-3">
+                        <button
+                          onClick={() => {
+                            setEditTahunId(y.id);
+                            setTahunVal(y.tahun);
+                            setTahunStatus(y.status);
+                            setTahunBatas(String(y.batasSekaliGu));
+                            setTahunKet(y.keterangan);
+                          }}
+                          className="text-sky-600 hover:underline font-semibold"
+                        >
+                          Edit
+                        </button>
+                        <button onClick={() => handleDelete('tahun', y.id)} className="text-red-600 hover:underline">
+                          Hapus
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {sub === 'sumber' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await postMaster({ action: 'saveItem', type: 'sumber', kode: sdKode, nama: sdNama, tipe: sdTipe, keterangan: sdKet });
+                if (res?.ok) { setSdKode(''); setSdNama(''); setSdKet(''); }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-5 gap-2"
+            >
+              <input value={sdKode} onChange={(e) => setSdKode(e.target.value)} required placeholder="Kode (APBN/HIBAH)" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={sdNama} onChange={(e) => setSdNama(e.target.value)} required placeholder="Nama Sumber Dana" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <select value={sdTipe} onChange={(e) => setSdTipe(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg">
+                <option value="APBN">APBN</option>
+                <option value="HIBAH">HIBAH</option>
+              </select>
+              <input value={sdKet} onChange={(e) => setSdKet(e.target.value)} placeholder="Keterangan" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+            </form>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-sky-50 text-[#0f294a]">
+                    <th className="py-2 px-3">Kode</th><th className="py-2 px-3">Nama</th><th className="py-2 px-3">Tipe</th><th className="py-2 px-3">Keterangan</th><th className="py-2 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appData.fundingSources.map((s) => (
+                    <tr key={s.id} className="border-b border-slate-100">
+                      <td className="py-2.5 px-3 font-mono font-bold">{s.kode}</td>
+                      <td className="py-2.5 px-3">{s.nama}</td>
+                      <td className="py-2.5 px-3">{s.tipe}</td>
+                      <td className="py-2.5 px-3">{s.keterangan}</td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button onClick={() => handleDelete('sumber', s.id)} className="text-red-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {sub === 'kegiatan' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await postMaster({ action: 'saveItem', type: 'kegiatan', kode: kegKode, nama: kegNama, program: kegProg, tahun: kegTahun });
+                if (res?.ok) { setKegKode(''); setKegNama(''); }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-5 gap-2"
+            >
+              <input value={kegKode} onChange={(e) => setKegKode(e.target.value)} required placeholder="Kode (3360.EBA)" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={kegNama} onChange={(e) => setKegNama(e.target.value)} required placeholder="Nama Kegiatan" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <select value={kegProg} onChange={(e) => setKegProg(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg">
+                <option value="WA - Program Dukungan Manajemen (076.01.WA)">WA - Dukungan Manajemen</option>
+                <option value="CQ - Program Penyelenggaraan Pemilu (076.01.CQ)">CQ - Penyelenggaraan Pemilu</option>
+              </select>
+              <input value={kegTahun} onChange={(e) => setKegTahun(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+            </form>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-sky-50 text-[#0f294a]">
+                    <th className="py-2 px-3">Kode</th><th className="py-2 px-3">Nama Kegiatan</th><th className="py-2 px-3">Program</th><th className="py-2 px-3">Tahun</th><th className="py-2 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appData.activities.map((k) => (
+                    <tr key={k.id} className="border-b border-slate-100">
+                      <td className="py-2.5 px-3 font-mono font-bold">{k.kode}</td>
+                      <td className="py-2.5 px-3">{k.nama}</td>
+                      <td className="py-2.5 px-3">{k.program}</td>
+                      <td className="py-2.5 px-3">{k.tahun}</td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button onClick={() => handleDelete('kegiatan', k.id)} className="text-red-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {sub === 'rekening' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await postMaster({
+                  action: 'saveItem', type: 'rekening', noRekening: rekNo, namaBank: rekBank, namaRekening: rekNama, sumberDana: rekSumber, saldoAwal: rekSaldo, status: 'Aktif',
+                });
+                if (res?.ok) { setRekNo(''); setRekBank(''); setRekNama(''); setRekSaldo('0'); }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-6 gap-2"
+            >
+              <input value={rekNo} onChange={(e) => setRekNo(e.target.value)} required placeholder="No. Rekening" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={rekBank} onChange={(e) => setRekBank(e.target.value)} required placeholder="Nama Bank" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={rekNama} onChange={(e) => setRekNama(e.target.value)} required placeholder="Nama Rekening" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <select value={rekSumber} onChange={(e) => setRekSumber(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg">
+                <option value="APBN">APBN</option>
+                <option value="HIBAH">HIBAH</option>
+              </select>
+              <input type="number" value={rekSaldo} onChange={(e) => setRekSaldo(e.target.value)} placeholder="Saldo Awal" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+            </form>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-sky-50 text-[#0f294a]">
+                    <th className="py-2 px-3">No. Rekening</th><th className="py-2 px-3">Bank</th><th className="py-2 px-3">Nama Rekening</th><th className="py-2 px-3">Sumber</th><th className="py-2 px-3 text-right">Saldo Awal</th><th className="py-2 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appData.accountsBank.map((r) => (
+                    <tr key={r.id} className="border-b border-slate-100">
+                      <td className="py-2.5 px-3 font-mono font-bold">{r.noRekening}</td>
+                      <td className="py-2.5 px-3">{r.namaBank}</td>
+                      <td className="py-2.5 px-3">{r.namaRekening}</td>
+                      <td className="py-2.5 px-3 font-semibold">{r.sumberDana}</td>
+                      <td className="py-2.5 px-3 text-right font-bold">{formatRupiah(r.saldoAwal)}</td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button onClick={() => handleDelete('rekening', r.id)} className="text-red-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {sub === 'penyedia' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await postMaster({
+                  action: 'saveItem', type: 'penyedia', kode: supKode, nama: supNama, npwp: supNpwp, alamat: supAlamat, kontak: supKontak,
+                });
+                if (res?.ok) { setSupKode(''); setSupNama(''); setSupNpwp(''); setSupAlamat(''); setSupKontak(''); }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-6 gap-2"
+            >
+              <input value={supKode} onChange={(e) => setSupKode(e.target.value)} required placeholder="Kode" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={supNama} onChange={(e) => setSupNama(e.target.value)} required placeholder="Nama Penyedia" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={supNpwp} onChange={(e) => setSupNpwp(e.target.value)} placeholder="NPWP" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={supAlamat} onChange={(e) => setSupAlamat(e.target.value)} placeholder="Alamat" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <input value={supKontak} onChange={(e) => setSupKontak(e.target.value)} placeholder="Kontak" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
+              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+            </form>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-sky-50 text-[#0f294a]">
+                    <th className="py-2 px-3">Kode</th><th className="py-2 px-3">Nama Penyedia</th><th className="py-2 px-3">NPWP</th><th className="py-2 px-3">Alamat</th><th className="py-2 px-3">Kontak</th><th className="py-2 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {appData.suppliers.map((p) => (
+                    <tr key={p.id} className="border-b border-slate-100">
+                      <td className="py-2.5 px-3 font-mono font-bold">{p.kode}</td>
+                      <td className="py-2.5 px-3">{p.nama}</td>
+                      <td className="py-2.5 px-3">{p.npwp}</td>
+                      <td className="py-2.5 px-3">{p.alamat}</td>
+                      <td className="py-2.5 px-3">{p.kontak}</td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button onClick={() => handleDelete('penyedia', p.id)} className="text-red-600 hover:underline">Hapus</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {sub === 'pmk' && (
+          <div className="space-y-4">
+            <h3 className="font-bold text-sm text-[#0f294a]">
+              Referensi Bagan Akun Standar &amp; Peraturan Menteri Keuangan (PMK)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/60 space-y-2">
+                <div className="font-bold text-[#0f294a]">1. Pemisahan Program Anggaran (WA &amp; CQ)</div>
+                <p>
+                  <strong>076.01.WA (Dukungan Manajemen):</strong> Menampung belanja pegawai (51xxxx), operasional
+                  perkantoran (521111, 521115), langganan daya/jasa (522111), pemeliharaan (523121), serta modal
+                  perkantoran (53xxxx) baik dari APBN maupun Hibah.
+                </p>
+                <p>
+                  <strong>076.01.CQ (Penyelenggaraan Pemilu):</strong> Menampung belanja tahapan pemilu/pilkada seperti
+                  bahan tahapan (521211), honor output/badan adhoc (521213), sewa sarana tahapan (522141), dan
+                  perjalanan dinas tahapan (524111/524113/524114).
+                </p>
+              </div>
+              <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/60 space-y-2">
+                <div className="font-bold text-[#0f294a]">2. Mekanisme Pembayaran, Hibah &amp; Pajak (PMK)</div>
+                <p>
+                  <strong>APBN (PMK 62/2023):</strong> UP/GUP (Ganti Uang Persediaan), TUP, dan LS (Langsung). Transaksi
+                  LS/TUP tidak boleh masuk ke dalam pengajuan GUP.
+                </p>
+                <p>
+                  <strong>Dana Hibah (PMK 99/PMK.05/2017 &amp; PMK 89/PMK.05/2016):</strong> Dikelola terpisah melalui
+                  rekening hibah dengan pengesahan SP2HL/MPHL-BJS dan SP4HL.
+                </p>
+                <p>
+                  <strong>Perpajakan Bendahara (PMK 59/PMK.03/2022):</strong> Pemungutan PPN 11%, PPh 21, PPh 22 (1,5%),
+                  PPh 23 (2%), dan PPh 4(2) dicatat pada Buku Pembantu Pajak.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Impor CSV */}
+      {showCsv && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="bg-gradient-to-r from-[#0f294a] to-[#0d9488] text-white px-6 py-4 flex items-center justify-between">
+              <h3 className="font-bold text-sm">Impor Master Data via CSV / Excel</h3>
+              <button onClick={() => setShowCsv(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-6 space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Master Data</label>
+                <select value={csvTarget} onChange={(e) => setCsvTarget(e.target.value)} className="w-full px-3 py-2 bg-sky-50 border border-slate-300 rounded-lg font-semibold">
+                  <option value="dipa">Kode Akun &amp; Pagu DIPA</option>
+                  <option value="rekening">Rekening Bank</option>
+                  <option value="kegiatan">Master Kegiatan</option>
+                  <option value="penyedia">Data Penyedia</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Pilih File CSV (.csv)</label>
+                <input type="file" accept=".csv" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} className="w-full text-xs" />
+              </div>
+              <div className="flex justify-end space-x-2 pt-3 border-t">
+                <button onClick={() => setShowCsv(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-medium">Batal</button>
+                <button disabled={saving} onClick={handleImportCsv} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl">
+                  {saving ? 'Mengimpor...' : 'Mulai Impor'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

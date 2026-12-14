@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  name         String
+  otpCode      String    @default("")
+  otpExpiry    DateTime?
+  role         String    @default("Operator")
+  status       String    @default("Aktif")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model MasterTahun {
+  id            Int    @id @default(autoincrement())
+  tahun         String @unique
+  status        String @default("Aktif")
+  keterangan    String @default("")
+  batasSekaliGu Float  @default(0)
+}
+
+model MasterSumberDana {
+  id         Int    @id @default(autoincrement())
+  kode       String @unique
+  nama       String
+  tipe       String @default("APBN")
+  keterangan String @default("")
+}
+
+model Dipa {
+  id             Int      @id @default(autoincrement())
+  code           String
+  description    String
+  classification String   @default("")
+  paguAwal       Float    @default(0)
+  tahun          String   @default("2027")
+  sumberDana     String   @default("APBN")
+  akunJurnal     String   @default("")
+  revisi         Float    @default(0)
+  paguAkhir      Float    @default(0)
+  kodeProgram    String   @default("WA")
+  jenisBelanja   String   @default("52 - Belanja Barang")
+  kodeKegiatan   String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([tahun, sumberDana])
+  @@index([code, tahun, sumberDana, kodeProgram])
+}
+
+model MasterKegiatan {
+  id      Int    @id @default(autoincrement())
+  kode    String
+  nama    String
+  program String @default("")
+  tahun   String @default("2027")
+
+  @@index([tahun])
+}
+
+model MasterRekening {
+  id           Int    @id @default(autoincrement())
+  noRekening   String @unique
+  namaBank     String
+  namaRekening String
+  sumberDana   String @default("APBN")
+  saldoAwal    Float  @default(0)
+  status       String @default("Aktif")
+}
+
+model MasterPenyedia {
+  id     Int    @id @default(autoincrement())
+  kode   String
+  nama   String
+  npwp   String @default("")
+  alamat String @default("")
+  kontak String @default("")
+}
+
+model Transaction {
+  id               Int      @id @default(autoincrement())
+  bkuNo            String   @unique
+  bkuDate          String
+  accountCode      String
+  description      String
+  recipient        String   @default("-")
+  amount           Float
+  proofType        String   @default("Kwitansi & Nota")
+  verification     String   @default("Sesuai")
+  jenisTransaksi   String   @default("Kas Keluar")
+  sumberDana       String   @default("APBN")
+  noRekening       String
+  tahun            String   @default("2027")
+  noGu             String   @default("")
+  lampiran         String   @default("")
+  statusVerifikasi String   @default("Draft")
+  createdBy        String   @default("")
+  pajak            Float    @default(0)
+  kodeProgram      String   @default("WA")
+  mekanismeBayar   String   @default("UP/GUP")
+  jenisPajak       String   @default("Tanpa Pajak")
+  noSphl           String   @default("")
+  kodeKegiatan     String   @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([tahun, sumberDana])
+  @@index([noGu])
+  @@index([noSphl])
+  @@index([noRekening])
+}
+
+model GupBatch {
+  id              Int      @id @default(autoincrement())
+  noGu            String   @unique
+  tahun           String   @default("2027")
+  tanggalBuat     String
+  sumberDana      String   @default("APBN")
+  totalNilai      Float    @default(0)
+  jumlahTransaksi Int      @default(0)
+  status          String   @default("Draft")
+  keterangan      String   @default("")
+  createdBy       String   @default("")
+  jenisPengajuan  String   @default("GUP")
+  siklusKe        Int      @default(1)
+  kodeProgram     String   @default("WA & CQ")
+  noRekening      String   @default("")
+  nilaiTarget     Float    @default(0)
+  akunUtama       String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([tahun])
+}
+
+model SphlBatch {
+  id              Int      @id @default(autoincrement())
+  noSphl          String   @unique
+  tahun           String   @default("2027")
+  tanggalBuat     String
+  noRekening      String
+  namaHibah       String   @default("")
+  tahapKe         Int      @default(1)
+  kodeProgram     String   @default("WA & CQ")
+  totalNilai      Float    @default(0)
+  jumlahTransaksi Int      @default(0)
+  status          String   @default("Draft")
+  keterangan      String   @default("")
+  createdBy       String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([tahun])
+}
+
+model BankMutation {
+  id                 Int      @id @default(autoincrement())
+  idMutasi           String
+  tanggal            String
+  noRekening         String
+  tipe               String   @default("Kredit")
+  uraian             String
+  nominal            Float
+  referensiBank      String   @default("-")
+  statusRekonsiliasi String   @default("Belum Direkonsiliasi")
+  tahun              String   @default("2027")
+  createdAt          DateTime @default(now())
+
+  @@index([tahun, noRekening])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  timestamp DateTime @default(now())
+  userEmail String   @default("")
+  userName  String   @default("")
+  aktivitas String
+  modul     String
+  detail    String   @default("")
+}
+
+model LoginHistory {
+  id         Int      @id @default(autoincrement())
+  timestamp  DateTime @default(now())
+  email      String
+  name       String   @default("")
+  status     String
+  keterangan String   @default("")
+}
+
+model KoreksiHistory {
+  id        Int      @id @default(autoincrement())
+  timestamp DateTime @default(now())
+  refId     String
+  modul     String
+  field     String
+  nilaiLama String   @default("")
+  nilaiBaru String   @default("")
+  alasan    String   @default("")
+  userEmail String   @default("")
+}
+
+model Document {
+  id            Int      @id @default(autoincrement())
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  contentBase64 String
+  bkuNo         String   @default("")
+  sumberDana    String   @default("APBN")
+  tahun         String   @default("2027")
+  uploadedBy    String   @default("")
+  createdAt     DateTime @default(now())
+}
