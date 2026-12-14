@@ -5,7 +5,7 @@
   "description": "SIMKAS — Sistem Informasi Manajemen Kas (KPU Kabupaten Sukabumi) berbasis Next.js, Prisma, dan PostgreSQL",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "node scripts/build.mjs",
     "start": "next start",
     "lint": "next lint",
     "db:generate": "prisma generate",
