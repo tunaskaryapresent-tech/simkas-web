@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, HeartHandshake, Paperclip, PlusCircle, Upload, X } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import type { AppDataPayload, SessionUser, TransactionItem } from '@/lib/types';
@@ -11,6 +11,8 @@ interface Props {
   user: SessionUser;
   onRefresh: () => void;
   showBanner: (type: 'success' | 'warning' | 'error', title: string, msg: string) => void;
+  autoOpenSumber?: 'APBN' | 'HIBAH' | null;
+  onConsumeAutoOpen?: () => void;
 }
 
 function calcTax(amount: number, jenisPajak: string): number {
@@ -23,7 +25,15 @@ function calcTax(amount: number, jenisPajak: string): number {
   return 0;
 }
 
-export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner }: Props) {
+export function TransaksiPage({
+  appData,
+  activeYear,
+  user,
+  onRefresh,
+  showBanner,
+  autoOpenSumber,
+  onConsumeAutoOpen,
+}: Props) {
   const [sub, setSub] = useState<'daftar' | 'lampiran'>('daftar');
   const [jenisFilter, setJenisFilter] = useState<'ALL' | 'Kas Keluar' | 'Kas Masuk'>('ALL');
   const [sumberFilter, setSumberFilter] = useState<'ALL' | 'APBN' | 'HIBAH'>('ALL');
@@ -66,6 +76,14 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
     const count = appData.transactions.filter((t) => String(t.tahun) === String(yr)).length + 1;
     return `${String(count).padStart(3, '0')}/KPU.KABSMI/${yr}`;
   }
+
+  useEffect(() => {
+    if (autoOpenSumber) {
+      openNewModal(autoOpenSumber);
+      onConsumeAutoOpen?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpenSumber]);
 
   function openNewModal(defaultSumber: 'APBN' | 'HIBAH') {
     const reks = appData.accountsBank.filter((r) => r.sumberDana === defaultSumber);
@@ -235,7 +253,7 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
   const canVerify = user.role === 'Administrator' || user.role === 'Verifikator' || user.role === 'Bendahara';
 
   return (
-    <section className="space-y-5">
+    <section className="page-section space-y-5">
       <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Transaksi Kas</h2>
@@ -263,13 +281,13 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
         <div className="flex gap-1.5">
           <button
             onClick={() => setSub('daftar')}
-            className={`px-3 py-2 rounded-xl ${sub === 'daftar' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
+            className={`simkas-subtab-btn px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
           >
-            Daftar Transaksi ({yearTxs.length})
+            Daftar Transaksi
           </button>
           <button
             onClick={() => setSub('lampiran')}
-            className={`px-3 py-2 rounded-xl ${sub === 'lampiran' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
+            className={`simkas-subtab-btn px-3 py-2 ${sub === 'lampiran' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
           >
             Upload Berkas Transaksi
           </button>
@@ -294,7 +312,31 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
         </div>
       </div>
 
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm text-xs overflow-x-auto">
+      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm text-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              onClick={() => setJenisFilter('ALL')}
+              className={`px-3 py-1.5 rounded-xl font-semibold ${jenisFilter === 'ALL' ? 'bg-[#0f294a] text-white' : 'bg-sky-50 text-slate-600'}`}
+            >
+              Semua ({yearTxs.length})
+            </button>
+            <button
+              onClick={() => setJenisFilter('Kas Keluar')}
+              className={`px-3 py-1.5 rounded-xl font-semibold ${jenisFilter === 'Kas Keluar' ? 'bg-[#0f294a] text-white' : 'bg-sky-50 text-slate-600'}`}
+            >
+              Kas Keluar
+            </button>
+            <button
+              onClick={() => setJenisFilter('Kas Masuk')}
+              className={`px-3 py-1.5 rounded-xl font-semibold ${jenisFilter === 'Kas Masuk' ? 'bg-[#0f294a] text-white' : 'bg-sky-50 text-slate-600'}`}
+            >
+              Kas Masuk (RKB)
+            </button>
+          </div>
+          <div className="text-[11px] text-slate-500">Dana masuk berasal dari RKB di Manajemen Anggaran.</div>
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
             <tr className="bg-sky-50 text-[#0f294a]">
@@ -408,6 +450,7 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Modal Input / Edit Transaksi */}
@@ -433,7 +476,12 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
                   <input type="date" required value={bkuDate} onChange={(e) => setBkuDate(e.target.value)} className="w-full h-10 px-3 bg-sky-50/50 border rounded-xl" />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Nomor BKU *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-slate-700">Nomor Bukti / BKU *</label>
+                    <button type="button" onClick={() => setBkuNo(nextBkuNo(bkuDate.substring(0, 4) || activeYear))} className="text-[11px] font-semibold text-sky-700 hover:underline">
+                      Reset Otomatis
+                    </button>
+                  </div>
                   <input required value={bkuNo} onChange={(e) => setBkuNo(e.target.value)} className="w-full h-10 px-3 bg-sky-50/50 border rounded-xl font-mono font-bold text-[#0f294a]" />
                 </div>
                 <div>
@@ -542,6 +590,22 @@ export function TransaksiPage({ appData, activeYear, user, onRefresh, showBanner
                     <option value="SP2HL / MPHL-BJS">SP2HL / MPHL-BJS</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Rincian Kegiatan / Bagian RKB <span className="text-[11px] font-normal text-slate-400">(Sesuai Program &amp; Akun)</span>
+                </label>
+                <select value={kodeKegiatan} onChange={(e) => setKodeKegiatan(e.target.value)} className="w-full h-10 px-3 bg-sky-50/50 border rounded-xl font-medium text-[#0f294a]">
+                  <option value="">-- Umum / Sesuai Kode Akun --</option>
+                  {appData.activities
+                    .filter((a) => String(a.tahun) === String(activeYear) && (!kodeProgram || a.program.toUpperCase().includes(kodeProgram)))
+                    .map((a) => (
+                      <option key={a.id} value={a.kode}>
+                        {a.kode} — {a.nama}
+                      </option>
+                    ))}
+                </select>
               </div>
 
               <div>

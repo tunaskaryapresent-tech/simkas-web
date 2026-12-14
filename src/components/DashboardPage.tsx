@@ -93,7 +93,7 @@ export function DashboardPage({
   }, [stats.realisasiApbn, stats.paguApbn, stats.realisasiHibah, stats.paguHibah]);
 
   return (
-    <section className="space-y-5">
+    <section className="page-section space-y-5">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/90 backdrop-blur-md px-5 py-4 rounded-3xl shadow-sm border border-slate-200/70">
         <div>
@@ -171,6 +171,8 @@ export function DashboardPage({
 
       {/* Row 2: APBN Gradient Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0f294a] via-[#0284c7] to-[#38bdf8] p-6 text-white shadow-lg shadow-sky-900/15">
+        <div className="pointer-events-none absolute -right-10 -top-12 w-48 h-48 rounded-full bg-white/15 blur-2xl" />
+        <div className="pointer-events-none absolute left-1/3 -bottom-16 w-44 h-44 rounded-full bg-sky-300/20 blur-2xl" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex-1 min-w-0 space-y-2">
             <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
@@ -208,6 +210,8 @@ export function DashboardPage({
 
       {/* Row 3: Hibah Gradient Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#065f46] via-[#0d9488] to-[#2dd4bf] p-6 text-white shadow-lg shadow-emerald-900/15">
+        <div className="pointer-events-none absolute -right-10 -top-12 w-48 h-48 rounded-full bg-white/15 blur-2xl" />
+        <div className="pointer-events-none absolute left-1/3 -bottom-16 w-44 h-44 rounded-full bg-emerald-300/20 blur-2xl" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex-1 min-w-0 space-y-2">
             <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">

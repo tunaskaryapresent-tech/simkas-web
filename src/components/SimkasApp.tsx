@@ -52,6 +52,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   const [mobileMenu, setMobileMenu] = useState(false);
   const [activeYear, setActiveYear] = useState('2027');
   const [period, setPeriod] = useState('all');
+  const [autoOpenTxSumber, setAutoOpenTxSumber] = useState<'APBN' | 'HIBAH' | null>(null);
   const [loading, setLoading] = useState(false);
   const [appData, setAppData] = useState<AppDataPayload | null>(null);
   const [stats, setStats] = useState<DashboardStatsPayload | null>(null);
@@ -217,9 +218,9 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                         setPage(item.key);
                         setMobileMenu(false);
                       }}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl font-medium transition text-left ${
+                      className={`simkas-nav-btn gap-3 px-3 py-2.5 font-medium ${
                         active
-                          ? 'bg-gradient-to-r from-[#0284c7] to-[#2563eb] text-white shadow-md'
+                          ? 'simkas-nav-btn-active text-white shadow-sm'
                           : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
                       }`}
                     >
@@ -232,8 +233,8 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
             ))}
           </div>
           <div className="p-3 m-2.5 rounded-2xl bg-white/5 border border-sky-400/15 text-[11px] text-sky-200/80">
-            <div className="font-medium">SIMKAS v2.0 — Next.js &amp; PostgreSQL</div>
-            {loading && <div className="mt-1 text-sky-300 animate-pulse">Menyinkronkan database...</div>}
+            <div className="font-medium">Versi 2.0 — 1 Satker Multi-TA</div>
+            {loading && <div className="mt-1.5 text-sky-300 animate-pulse">Menyinkronkan...</div>}
           </div>
         </aside>
 
@@ -290,13 +291,39 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                 <AnggaranPage appData={appData} activeYear={activeYear} onRefresh={() => loadData()} showBanner={showBanner} />
               )}
               {page === 'transaksi' && (
-                <TransaksiPage appData={appData} activeYear={activeYear} user={user} onRefresh={() => loadData()} showBanner={showBanner} />
+                <TransaksiPage
+                  appData={appData}
+                  activeYear={activeYear}
+                  user={user}
+                  onRefresh={() => loadData()}
+                  showBanner={showBanner}
+                  autoOpenSumber={autoOpenTxSumber}
+                  onConsumeAutoOpen={() => setAutoOpenTxSumber(null)}
+                />
               )}
               {page === 'gu' && (
-                <GuPage appData={appData} activeYear={activeYear} onRefresh={() => loadData()} showBanner={showBanner} />
+                <GuPage
+                  appData={appData}
+                  activeYear={activeYear}
+                  onRefresh={() => loadData()}
+                  showBanner={showBanner}
+                  onQuickInputApbn={() => {
+                    setAutoOpenTxSumber('APBN');
+                    setPage('transaksi');
+                  }}
+                />
               )}
               {page === 'hibah' && (
-                <HibahPage appData={appData} activeYear={activeYear} onRefresh={() => loadData()} showBanner={showBanner} />
+                <HibahPage
+                  appData={appData}
+                  activeYear={activeYear}
+                  onRefresh={() => loadData()}
+                  showBanner={showBanner}
+                  onQuickInputHibah={() => {
+                    setAutoOpenTxSumber('HIBAH');
+                    setPage('transaksi');
+                  }}
+                />
               )}
               {page === 'rekening' && (
                 <RekeningPage appData={appData} activeYear={activeYear} user={user} onRefresh={() => loadData()} showBanner={showBanner} />

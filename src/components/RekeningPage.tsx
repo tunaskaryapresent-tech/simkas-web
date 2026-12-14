@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Lock, Unlock } from 'lucide-react';
+import { CheckCircle2, Lock, Plus, Unlock, Upload } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import type { AppDataPayload, SessionUser } from '@/lib/types';
 
@@ -63,51 +63,74 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
   }
 
   return (
-    <section className="space-y-5">
+    <section className="page-section space-y-5">
       <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Rekening Bank &amp; Rekonsiliasi</h2>
-          <p className="text-xs text-slate-500">Pemantauan saldo rekening APBN &amp; Hibah, mutasi bank, dan tutup periode akuntansi.</p>
+          <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Rekening Bank</h2>
+          <p className="text-xs text-slate-500">Pemantauan saldo seluruh rekening APBN &amp; Hibah serta pencatatan mutasi / impor rekening koran.</p>
         </div>
-        {user.role === 'Administrator' && (
-          <div className="flex items-center gap-2 text-xs">
-            <input type="month" value={periodToToggle} onChange={(e) => setPeriodToToggle(e.target.value)} className="px-2.5 py-1.5 bg-sky-50 border rounded-lg" />
-            <button onClick={togglePeriod} className="px-3 py-1.5 bg-[#0f294a] text-white font-semibold rounded-lg inline-flex items-center space-x-1">
-              {appData.closedPeriods.includes(periodToToggle) ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-              <span>{appData.closedPeriods.includes(periodToToggle) ? 'Buka Periode' : 'Tutup Periode'}</span>
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {user.role === 'Administrator' && (
+            <>
+              <input type="month" value={periodToToggle} onChange={(e) => setPeriodToToggle(e.target.value)} className="px-2.5 py-1.5 bg-sky-50 border rounded-lg" />
+              <button onClick={togglePeriod} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-[#0f294a] font-semibold rounded-lg inline-flex items-center space-x-1">
+                {appData.closedPeriods.includes(periodToToggle) ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                <span>{appData.closedPeriods.includes(periodToToggle) ? 'Buka Periode' : 'Tutup Periode'}</span>
+              </button>
+            </>
+          )}
+          <button
+            onClick={() => setSub('mutasi')}
+            className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] hover:from-[#163863] hover:to-[#2563eb] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-blue-900/20 flex items-center space-x-1.5 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Mutasi &amp; Rekening Koran</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
-        <button onClick={() => setSub('daftar')} className={`px-3 py-2 rounded-xl ${sub === 'daftar' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
+        <button onClick={() => setSub('daftar')} className={`simkas-subtab-btn px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
           Daftar &amp; Saldo Rekening
         </button>
-        <button onClick={() => setSub('mutasi')} className={`px-3 py-2 rounded-xl ${sub === 'mutasi' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
-          Mutasi Bank &amp; Rekonsiliasi ({muts.length})
+        <button onClick={() => setSub('mutasi')} className={`simkas-subtab-btn px-3 py-2 ${sub === 'mutasi' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
+          Mutasi Bank &amp; Impor Koran
         </button>
       </div>
 
       <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm text-xs">
         {sub === 'daftar' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {appData.accountsBank.map((r) => (
-              <div key={r.id} className="p-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-sky-50/40 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-[#0f294a]">{r.noRekening}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-[#0f294a]'}`}>
-                    {r.sumberDana}
-                  </span>
-                </div>
-                <div className="font-semibold text-slate-700">{r.namaBank} — {r.namaRekening}</div>
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t text-[11px]">
-                  <div><div className="text-slate-400">Saldo Awal</div><div className="font-bold">{formatRupiah(r.saldoAwal)}</div></div>
-                  <div><div className="text-slate-400">Mutasi Net</div><div className="font-bold text-sky-700">{formatRupiah(r.mutasiNet)}</div></div>
-                  <div className="text-right"><div className="text-slate-400">Saldo Akhir</div><div className="font-extrabold text-emerald-700">{formatRupiah(r.saldoAkhir)}</div></div>
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="text-[#0f294a]">
+                  <th className="py-2.5 px-3">No. Rekening</th>
+                  <th className="py-2.5 px-3">Bank</th>
+                  <th className="py-2.5 px-3">Nama Rekening</th>
+                  <th className="py-2.5 px-3">Sumber Dana</th>
+                  <th className="py-2.5 px-3 text-right">Saldo Awal</th>
+                  <th className="py-2.5 px-3 text-right">Mutasi Netto</th>
+                  <th className="py-2.5 px-3 text-right">Saldo Akhir</th>
+                </tr>
+              </thead>
+              <tbody>
+                {appData.accountsBank.map((r) => (
+                  <tr key={r.id} className="border-b border-slate-100 hover:bg-sky-50/40">
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#0f294a]">{r.noRekening}</td>
+                    <td className="py-2.5 px-3">{r.namaBank}</td>
+                    <td className="py-2.5 px-3 font-medium text-slate-700">{r.namaRekening}</td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-[#0f294a]'}`}>
+                        {r.sumberDana}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">{formatRupiah(r.saldoAwal)}</td>
+                    <td className="py-2.5 px-3 text-right font-semibold text-sky-700">{formatRupiah(r.mutasiNet)}</td>
+                    <td className="py-2.5 px-3 text-right font-extrabold text-emerald-700">{formatRupiah(r.saldoAkhir)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="space-y-4">
@@ -133,6 +156,25 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
               <input required type="number" min="1" value={nominal} onChange={(e) => setNominal(e.target.value)} placeholder="Nominal Rp" className="px-2.5 py-2 bg-white border rounded-lg font-bold" />
               <button disabled={saving} type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg py-2 px-3">Catat Mutasi</button>
             </form>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
+              <div className="text-slate-700 font-semibold">Impor Rekening Koran CSV (Tanggal, Tipe, Uraian, Nominal, Ref) untuk rekening terpilih:</div>
+              <label className="cursor-pointer px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl inline-flex items-center space-x-1.5">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Pilih &amp; Impor CSV</span>
+                <input
+                  type="file"
+                  accept=".csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const fileContent = await f.text();
+                    await callMutasi({ action: 'importCsv', noRekening, fileContent });
+                  }}
+                />
+              </label>
+            </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left">

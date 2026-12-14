@@ -160,7 +160,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
   ];
 
   return (
-    <section className="space-y-5">
+    <section className="page-section space-y-5">
       <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Anggaran</h2>
@@ -223,13 +223,13 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
       <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
         <button
           onClick={() => setSub('daftar')}
-          className={`px-3 py-2 rounded-xl ${sub === 'daftar' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
+          className={`simkas-subtab-btn px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
         >
           Daftar Anggaran
         </button>
         <button
           onClick={() => setSub('monitoring')}
-          className={`px-3 py-2 rounded-xl ${sub === 'monitoring' ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
+          className={`simkas-subtab-btn px-3 py-2 ${sub === 'monitoring' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
         >
           Monitoring Sisa Pagu
         </button>
@@ -245,7 +245,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
                   onClick={() => setListFilter(f)}
                   className={`px-3 py-1.5 rounded-xl font-semibold ${listFilter === f ? 'bg-[#0f294a] text-white' : 'bg-sky-50 text-slate-600'}`}
                 >
-                  {f === 'ALL' ? `Semua (${baseList.length})` : f === 'WA' ? 'Program WA' : f === 'CQ' ? 'Program CQ' : f}
+                  {f === 'ALL' ? `Semua (${baseList.length})` : f === 'WA' ? 'Program WA' : f === 'CQ' ? 'Program CQ' : f === 'HIBAH' ? 'Hibah' : f}
                 </button>
               ))}
             </div>

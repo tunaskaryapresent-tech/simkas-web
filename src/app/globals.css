@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 body {
+  font-family: 'Inter', sans-serif;
   background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #f0f9ff 100%);
 }
 
@@ -21,12 +22,45 @@ body {
   background: #94a3b8;
 }
 
+.simkas-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  border-radius: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.simkas-nav-btn-active {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  box-shadow: 0 8px 18px -6px rgba(14, 165, 233, 0.55);
+}
+
+.simkas-subtab-btn {
+  border-radius: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.simkas-subtab-btn-active {
+  background: linear-gradient(135deg, #0f294a 0%, #1d4ed8 100%);
+  box-shadow: 0 6px 14px -4px rgba(15, 41, 74, 0.35);
+}
+
 .modern-card {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .modern-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 14px 28px -12px rgba(15, 41, 74, 0.14);
+}
+
+.page-section table thead tr {
+  background: linear-gradient(90deg, #f0f9ff 0%, #eff6ff 100%);
+}
+
+.page-section table tbody tr {
+  transition: background-color 0.15s ease;
 }
 
 @media print {

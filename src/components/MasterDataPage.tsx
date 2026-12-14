@@ -140,7 +140,7 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
   ] as const;
 
   return (
-    <section className="space-y-5">
+    <section className="page-section space-y-5">
       <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Master Data Aplikasi</h2>
@@ -162,9 +162,9 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
           <button
             key={k}
             onClick={() => setSub(k)}
-            className={`px-3 py-2 rounded-xl transition ${
+            className={`simkas-subtab-btn px-3 py-2 ${
               sub === k
-                ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white shadow-sm'
+                ? 'simkas-subtab-btn-active font-semibold text-white'
                 : 'font-medium text-slate-600 hover:bg-sky-50'
             }`}
           >

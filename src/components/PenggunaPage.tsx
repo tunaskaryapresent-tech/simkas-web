@@ -39,7 +39,7 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
   }
 
   return (
-    <section className="space-y-5">
+    <section className="page-section space-y-5">
       <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Pengguna &amp; Keamanan</h2>
@@ -56,7 +56,7 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
 
       <div className="flex flex-wrap gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
         {([['daftar', 'Daftar Pengguna'], ['akses', 'Hak Akses'], ['login', 'Riwayat Login'], ['audit', 'Audit Aktivitas']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setSub(k)} className={`px-3 py-2 rounded-xl ${sub === k ? 'font-semibold bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
+          <button key={k} onClick={() => setSub(k)} className={`simkas-subtab-btn px-3 py-2 ${sub === k ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
             {l}
           </button>
         ))}
@@ -82,7 +82,7 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right">
-                    <button onClick={() => setModalUser({ ...u, password: '' })} className="text-sky-600 hover:underline font-semibold">Edit</button>
+                    <button onClick={() => setModalUser({ ...u, password: '' })} className="text-sky-600 hover:underline font-semibold">Edit / Hak Akses</button>
                   </td>
                 </tr>
               ))}
