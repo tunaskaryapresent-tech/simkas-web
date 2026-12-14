@@ -191,13 +191,13 @@ export function DashboardPage({
             </div>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0 lg:pr-24">
-            <div className="bg-slate-950/35 backdrop-blur-md border border-white/20 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px]">
-              <div className="text-[11px] text-sky-200 font-medium">Realisasi</div>
-              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">{formatRupiah(stats.realisasiApbn)}</div>
+            <div className="bg-[#091c36]/80 backdrop-blur-md border border-white/25 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center text-white sm:min-w-[155px] shadow-md">
+              <div className="text-[11px] text-sky-100 font-semibold">Realisasi</div>
+              <div className="text-sm sm:text-lg font-extrabold text-white mt-0.5 truncate">{formatRupiah(stats.realisasiApbn)}</div>
             </div>
             <div className="bg-gradient-to-br from-amber-300 to-yellow-400 text-[#0f294a] px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px] shadow-md">
               <div className="text-[11px] font-bold">Sisa Anggaran</div>
-              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">
+              <div className="text-sm sm:text-lg font-extrabold mt-0.5 truncate">
                 {formatRupiah(Math.max(0, stats.paguApbn - stats.realisasiApbn))}
               </div>
             </div>
@@ -230,13 +230,13 @@ export function DashboardPage({
             </div>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0 lg:pr-24">
-            <div className="bg-emerald-950/40 backdrop-blur-md border border-white/20 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px]">
-              <div className="text-[11px] text-emerald-100 font-medium">Realisasi</div>
-              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">{formatRupiah(stats.realisasiHibah)}</div>
+            <div className="bg-[#054437]/85 backdrop-blur-md border border-white/25 px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center text-white sm:min-w-[155px] shadow-md">
+              <div className="text-[11px] text-emerald-100 font-semibold">Realisasi</div>
+              <div className="text-sm sm:text-lg font-extrabold text-white mt-0.5 truncate">{formatRupiah(stats.realisasiHibah)}</div>
             </div>
             <div className="bg-gradient-to-br from-amber-300 to-yellow-400 text-[#0f294a] px-3 sm:px-5 py-3 sm:py-3.5 rounded-2xl text-center sm:min-w-[155px] shadow-md">
               <div className="text-[11px] font-bold">Sisa Anggaran</div>
-              <div className="text-xs sm:text-lg font-extrabold mt-0.5 truncate">
+              <div className="text-sm sm:text-lg font-extrabold mt-0.5 truncate">
                 {formatRupiah(Math.max(0, stats.paguHibah - stats.realisasiHibah))}
               </div>
             </div>
