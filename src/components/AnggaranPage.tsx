@@ -161,7 +161,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-extrabold text-[#0f294a]">Manajemen Anggaran</h2>
           <p className="text-xs text-slate-500">Input pagu, daftar anggaran, revisi pagu, serta monitoring sisa pagu APBN dan Hibah.</p>
@@ -177,7 +177,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
           <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2">
             <button
               onClick={() => setRkbModal(true)}
-              className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-4 py-2 rounded-full shadow-md flex items-center justify-center space-x-1"
+              className="bg-[#0e7457] hover:bg-[#0a5c45] text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-2 rounded-lg flex items-center justify-center space-x-1 transition"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="truncate">Impor RKB</span>
@@ -193,7 +193,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
                 setRevAlasan('');
                 setRevisiModal(true);
               }}
-              className="bg-gradient-to-r from-sky-500 to-blue-600 text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-4 py-2 rounded-full shadow-md flex items-center justify-center space-x-1"
+              className="bg-[#1e64b7] hover:bg-[#165299] text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-2 rounded-lg flex items-center justify-center space-x-1 transition"
             >
               <FileDiff className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="truncate">Revisi</span>
@@ -213,7 +213,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
                   akunJurnal: '',
                 })
               }
-              className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-4 py-2 rounded-full shadow-md flex items-center justify-center space-x-1"
+              className="bg-[#0b2447] hover:bg-[#123568] text-white text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3.5 py-2 rounded-lg flex items-center justify-center space-x-1 transition"
             >
               <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="truncate">Input Pagu</span>
@@ -222,7 +222,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
         </div>
       </div>
 
-      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         <button
           onClick={() => setSub('daftar')}
           className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}
@@ -237,7 +237,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
         </button>
       </div>
 
-      <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'daftar' ? (
           <div className="space-y-4">
             <div className="flex overflow-x-auto no-scrollbar items-center gap-1.5 pb-0.5">

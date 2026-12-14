@@ -168,30 +168,30 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   return (
     <div className="min-h-screen flex flex-col">
       {/* TOP HEADER */}
-      <header className="bg-gradient-to-r from-[#07182e] via-[#0c264a] to-[#13386b] text-white shadow-lg shadow-slate-900/15 sticky top-0 z-30 border-t-[3px] border-t-amber-400 border-b border-white/10 no-print">
-        <div className="px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0">
+      <header className="bg-[#092244] text-white shadow-sm sticky top-0 z-30 border-t-[3px] border-t-[#e5a11c] border-b border-white/10 no-print">
+        <div className="px-3 sm:px-6 h-14 sm:h-[60px] flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
             <button
               onClick={() => setMobileMenu(true)}
               aria-label="Buka Menu"
-              className="lg:hidden p-2 rounded-xl bg-white/10 active:bg-white/25 hover:bg-white/20 text-sky-100 shrink-0 transition"
+              className="lg:hidden p-2 rounded-lg bg-white/10 active:bg-white/20 hover:bg-white/15 text-slate-100 shrink-0 transition"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white p-1.5 shadow-sm flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-md bg-white p-1.5 shadow-sm flex items-center justify-center shrink-0">
               <SimkasLogo className="w-full h-full" idSuffix="header" />
             </div>
             <div className="leading-tight min-w-0">
-              <h1 className="font-extrabold text-sm sm:text-lg tracking-wider text-white truncate">SIMKAS</h1>
-              <p className="text-[10px] sm:text-[11px] font-medium text-slate-300 truncate">
+              <h1 className="font-bold text-sm sm:text-base tracking-wide text-white truncate">SIMKAS</h1>
+              <p className="text-[10px] sm:text-[11px] font-normal text-slate-300 truncate">
                 {appData?.satker.name || 'KPU Kabupaten Sukabumi'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 sm:space-x-3.5 shrink-0">
-            <div className="flex items-center space-x-1.5 sm:space-x-2 bg-white/10 hover:bg-white/15 backdrop-blur-sm px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-white/15 transition">
-              <Calendar className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+            <div className="flex items-center space-x-1.5 sm:space-x-2 bg-white/10 hover:bg-white/15 px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/15 transition">
+              <Calendar className="w-3.5 h-3.5 text-[#f0b429] shrink-0" />
               <span className="text-[11px] text-slate-300 font-medium hidden md:inline">Tahun Anggaran</span>
               <select
                 value={activeYear}
@@ -208,20 +208,20 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
             </div>
 
             {/* Desktop User & Logout */}
-            <div className="hidden sm:flex items-center space-x-3 pl-3.5 border-l border-white/15">
-              <div className="flex items-center space-x-2.5 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                <div className="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-300/30 text-amber-300 flex items-center justify-center">
+            <div className="hidden sm:flex items-center space-x-2.5 pl-3 border-l border-white/15">
+              <div className="flex items-center space-x-2.5 bg-white/5 px-2.5 py-1 rounded-lg border border-white/10">
+                <div className="w-7 h-7 rounded-md bg-[#e5a11c]/15 border border-[#e5a11c]/30 text-[#f0b429] flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div className="text-left">
                   <div className="text-xs font-semibold text-white leading-tight">{user.name}</div>
-                  <div className="text-[10px] font-medium text-amber-300 leading-tight">{user.role}</div>
+                  <div className="text-[10px] font-medium text-slate-300 leading-tight">{user.role}</div>
                 </div>
               </div>
               <button
                 onClick={handleLogout}
                 title="Keluar dari Aplikasi"
-                className="p-2 rounded-xl bg-white/10 hover:bg-rose-500/85 text-slate-200 hover:text-white border border-white/15 transition"
+                className="p-2 rounded-lg bg-white/10 hover:bg-rose-600 text-slate-200 hover:text-white border border-white/15 transition"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -232,7 +232,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
               onClick={handleLogout}
               title="Keluar"
               aria-label="Keluar dari Aplikasi"
-              className="sm:hidden p-2 rounded-xl bg-white/10 active:bg-rose-500/85 text-slate-200 border border-white/15 transition"
+              className="sm:hidden p-2 rounded-lg bg-white/10 active:bg-rose-600 text-slate-200 border border-white/15 transition"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -249,7 +249,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
           />
         )}
         <aside
-          className={`no-print fixed lg:sticky top-0 lg:top-16 inset-y-0 left-0 z-50 lg:z-20 w-[280px] sm:w-[272px] shrink-0 lg:h-[calc(100vh-4rem)] bg-gradient-to-b from-[#0b203d] via-[#0f294a] to-[#13325c] text-slate-200 transform transition-transform duration-200 ease-out flex flex-col border-r border-sky-900/60 shadow-2xl lg:shadow-xl ${
+          className={`no-print fixed lg:sticky top-0 lg:top-[60px] inset-y-0 left-0 z-50 lg:z-20 w-[272px] shrink-0 lg:h-[calc(100vh-60px)] bg-[#0b2447] text-slate-200 transform transition-transform duration-200 ease-out flex flex-col border-r border-slate-900/40 shadow-xl lg:shadow-none ${
             mobileMenu ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
           }`}
         >
@@ -305,12 +305,12 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
             ))}
           </div>
 
-          <div className="p-3 m-2.5 rounded-2xl bg-white/5 border border-sky-400/15 text-[11px] text-sky-200/80 space-y-2">
+          <div className="p-3 m-2.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300 space-y-2">
             <div className="font-medium">Versi 2.0 — 1 Satker Multi-TA</div>
             {loading && <div className="text-sky-300 animate-pulse">Menyinkronkan...</div>}
             <button
               onClick={handleLogout}
-              className="lg:hidden w-full py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-100 font-semibold flex items-center justify-center space-x-1.5 transition"
+              className="lg:hidden w-full py-2 px-3 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-400/30 text-rose-100 font-semibold flex items-center justify-center space-x-1.5 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Keluar Aplikasi</span>
@@ -427,9 +427,9 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
       {/* MOBILE BOTTOM QUICK NAV BAR */}
       <nav
         aria-label="Navigasi Cepat Mobile"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_20px_-8px_rgba(15,41,74,0.16)] safe-area-bottom"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(15,41,74,0.08)] safe-area-bottom"
       >
-        <div className="grid grid-cols-5 h-16 px-1">
+        <div className="grid grid-cols-5 h-15 py-1.5 px-1">
           {mobileBottomItems.map((item) => {
             const Icon = item.icon;
             const active = page === item.key;
@@ -440,15 +440,11 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                   setPage(item.key);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl transition ${
-                  active ? 'text-[#0284c7] font-bold' : 'text-slate-500 font-medium'
+                className={`flex flex-col items-center justify-center gap-1 rounded-lg py-1 transition ${
+                  active ? 'text-[#0d4a94] font-bold' : 'text-slate-500 font-medium'
                 }`}
               >
-                <span
-                  className={`p-1.5 rounded-xl transition ${
-                    active ? 'bg-sky-100 text-[#0284c7]' : ''
-                  }`}
-                >
+                <span className={`p-1 rounded-md transition ${active ? 'bg-blue-50 text-[#0d4a94]' : ''}`}>
                   <Icon className="w-4 h-4" />
                 </span>
                 <span className="text-[10px] leading-none">{item.label}</span>
@@ -457,17 +453,11 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
           })}
           <button
             onClick={() => setMobileMenu(true)}
-            className={`flex flex-col items-center justify-center gap-1 rounded-xl transition ${
-              !mobileBottomItems.some((m) => m.key === page)
-                ? 'text-[#0284c7] font-bold'
-                : 'text-slate-500 font-medium'
+            className={`flex flex-col items-center justify-center gap-1 rounded-lg py-1 transition ${
+              !mobileBottomItems.some((m) => m.key === page) ? 'text-[#0d4a94] font-bold' : 'text-slate-500 font-medium'
             }`}
           >
-            <span
-              className={`p-1.5 rounded-xl transition ${
-                !mobileBottomItems.some((m) => m.key === page) ? 'bg-sky-100 text-[#0284c7]' : ''
-              }`}
-            >
+            <span className={`p-1 rounded-md transition ${!mobileBottomItems.some((m) => m.key === page) ? 'bg-blue-50 text-[#0d4a94]' : ''}`}>
               <Menu className="w-4 h-4" />
             </span>
             <span className="text-[10px] leading-none">Lainnya</span>

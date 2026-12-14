@@ -63,7 +63,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Penggunaan Dana Hibah</h2>
           <p className="text-xs text-slate-500">
@@ -72,7 +72,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         <div className="flex overflow-x-auto no-scrollbar gap-1.5">
           <button
             onClick={() => setSub('transaksi')}
@@ -102,7 +102,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
         {onQuickInputHibah && (
           <button
             onClick={onQuickInputHibah}
-            className="w-full sm:w-auto justify-center bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] hover:from-[#163863] hover:to-[#2563eb] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-blue-900/20 flex items-center space-x-1.5 transition shrink-0"
+            className="w-full sm:w-auto justify-center bg-[#0b2447] hover:bg-[#123568] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition shrink-0"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Input Transaksi Hibah</span>
@@ -110,7 +110,7 @@ export function HibahPage({ appData, activeYear, onRefresh, showBanner, onQuickI
         )}
       </div>
 
-      <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs space-y-4">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs space-y-4">
         {sub === 'transaksi' && (
           <>
             {/* 3 Summary Cards matching original Apps Script */}

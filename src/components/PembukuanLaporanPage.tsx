@@ -92,14 +92,14 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
 
     return (
       <section className="page-section space-y-5">
-        <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
           <h2 className="text-lg font-extrabold text-[#0f294a]">Pembukuan &amp; Akuntansi</h2>
           <p className="text-xs text-slate-500">
             Buku Kas Umum, Buku Pembantu Pajak, Jurnal Umum, dan Buku Besar dengan pemetaan Akun Jurnal.
           </p>
         </div>
 
-        <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+        <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
           {([
             ['bku', 'Buku Kas Umum'],
             ['pajak', 'Buku Pembantu Pajak'],
@@ -120,7 +120,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
           ))}
         </div>
 
-        <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs overflow-x-auto">
+        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto">
           {bookSub === 'bku' && (
             <table className="w-full text-left">
               <thead>
@@ -262,12 +262,12 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm no-print">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm no-print">
         <h2 className="text-lg font-extrabold text-[#0f294a]">Laporan Keuangan</h2>
         <p className="text-xs text-slate-500">
           Filter laporan terpadu berdasarkan tanggal transaksi, ekspor Excel (CSV), dan Cetak PDF.
         </p>
-        <div className="mt-4 p-4 bg-gradient-to-r from-sky-50/80 to-blue-50/70 rounded-2xl border border-sky-200/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end text-xs">
+        <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end text-xs">
           <div>
             <label className="block font-semibold text-slate-600 mb-1">Tahun</label>
             <select
@@ -362,7 +362,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
       </div>
 
       {/* Exact 7 sub-tabs matching original index.html (horizontal scroll on mobile) */}
-      <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {([
           ['lra', 'Realisasi Anggaran'],
           ['program', 'Per Program (WA vs CQ)'],
@@ -386,7 +386,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         ))}
       </div>
 
-      <div className="bg-white/95 p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs overflow-x-auto">
+      <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto">
         <div className="mb-4 pb-3 border-b">
           <div className="font-extrabold text-sm text-[#0f294a]">
             {appData.satker.name} (Kode Satker: {appData.satker.code})

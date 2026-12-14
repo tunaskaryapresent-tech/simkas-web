@@ -141,7 +141,7 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Master Data Aplikasi</h2>
           <p className="text-xs text-slate-500">
@@ -150,14 +150,14 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
         </div>
         <button
           onClick={() => setShowCsv(true)}
-          className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center space-x-1.5 transition"
+          className="bg-[#0e7457] hover:bg-[#0a5c45] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>Impor Master CSV/Excel</span>
         </button>
       </div>
 
-      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {tabs.map(([k, label]) => (
           <button
             key={k}
@@ -173,7 +173,7 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
         ))}
       </div>
 
-      <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'satker' && (
           <form onSubmit={handleSaveSatker} className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
             <h3 className="md:col-span-2 font-bold text-sm text-[#0f294a]">Identitas Satuan Kerja &amp; Tahun Anggaran Aktif</h3>

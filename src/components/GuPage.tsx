@@ -105,7 +105,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Ganti Uang Persediaan (GU)</h2>
           <p className="text-xs text-slate-500">
@@ -114,7 +114,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
         </div>
         <button
           onClick={exportGuCsv}
-          className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-emerald-600/20 flex items-center space-x-1.5 transition"
+          className="bg-[#0e7457] hover:bg-[#0a5c45] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>Ekspor Bahan GU ke Excel</span>
@@ -122,7 +122,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
       </div>
 
       {/* Sub-tab bar matching original index.html */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         <div className="flex overflow-x-auto no-scrollbar gap-1.5">
           <button
             onClick={() => setSub('daftar')}
@@ -148,7 +148,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
         {onQuickInputApbn && (
           <button
             onClick={onQuickInputApbn}
-            className="w-full sm:w-auto justify-center bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-sky-600/20 flex items-center space-x-1.5 transition shrink-0"
+            className="w-full sm:w-auto justify-center bg-[#0d4a94] hover:bg-[#093975] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition shrink-0"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Input Transaksi APBN</span>
@@ -156,7 +156,7 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
         )}
       </div>
 
-      <div className="bg-white/95 p-5 sm:p-6 rounded-3xl border border-slate-200/70 shadow-sm text-xs space-y-5">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs space-y-5">
         {sub === 'daftar' ? (
           <>
             {/* Monitor Siklus GU Aktif Panel (matching original Apps Script) */}

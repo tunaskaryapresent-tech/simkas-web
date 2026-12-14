@@ -254,7 +254,7 @@ export function TransaksiPage({
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-extrabold text-[#0f294a]">Transaksi Kas</h2>
           <p className="text-xs text-slate-500">Pencatatan kas masuk, kas keluar, bukti transaksi, dan alur verifikasi PMK.</p>
@@ -262,14 +262,14 @@ export function TransaksiPage({
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
           <button
             onClick={() => openNewModal('APBN')}
-            className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-2.5 sm:py-2 rounded-full shadow-md flex items-center justify-center space-x-1.5"
+            className="bg-[#0b2447] hover:bg-[#123568] text-white text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-2 rounded-lg flex items-center justify-center space-x-1.5 transition"
           >
             <PlusCircle className="w-4 h-4 shrink-0" />
             <span className="truncate">Transaksi APBN</span>
           </button>
           <button
             onClick={() => openNewModal('HIBAH')}
-            className="bg-gradient-to-r from-teal-600 to-emerald-600 text-white text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-2.5 sm:py-2 rounded-full shadow-md flex items-center justify-center space-x-1.5"
+            className="bg-[#0e7457] hover:bg-[#0a5c45] text-white text-[11px] sm:text-xs font-semibold px-3 sm:px-4 py-2 rounded-lg flex items-center justify-center space-x-1.5 transition"
           >
             <HeartHandshake className="w-4 h-4 shrink-0" />
             <span className="truncate">Transaksi Hibah</span>
@@ -277,7 +277,7 @@ export function TransaksiPage({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 bg-white/95 p-2.5 sm:p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm text-xs">
         <div className="flex overflow-x-auto no-scrollbar gap-1.5">
           <button
             onClick={() => setSub('daftar')}
@@ -307,7 +307,7 @@ export function TransaksiPage({
         </div>
       </div>
 
-      <div className="bg-white/95 p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/70 shadow-sm text-xs space-y-4">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex overflow-x-auto no-scrollbar gap-1.5">
             <button

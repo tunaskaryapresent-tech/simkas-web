@@ -64,7 +64,7 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Rekening Bank</h2>
           <p className="text-xs text-slate-500">Pemantauan saldo seluruh rekening APBN &amp; Hibah serta pencatatan mutasi / impor rekening koran.</p>
@@ -81,7 +81,7 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
           )}
           <button
             onClick={() => setSub('mutasi')}
-            className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] hover:from-[#163863] hover:to-[#2563eb] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md shadow-blue-900/20 flex items-center space-x-1.5 transition"
+            className="bg-[#0b2447] hover:bg-[#123568] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition"
           >
             <Plus className="w-4 h-4" />
             <span>Mutasi &amp; Rekening Koran</span>
@@ -89,7 +89,7 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
         </div>
       </div>
 
-      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         <button onClick={() => setSub('daftar')} className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === 'daftar' ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
           Daftar &amp; Saldo Rekening
         </button>
@@ -98,7 +98,7 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
         </button>
       </div>
 
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'daftar' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left">

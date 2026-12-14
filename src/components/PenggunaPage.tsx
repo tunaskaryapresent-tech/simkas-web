@@ -40,21 +40,21 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
 
   return (
     <section className="page-section space-y-5">
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Pengguna &amp; Keamanan</h2>
           <p className="text-xs text-slate-500">Pengaturan pengguna, matriks hak akses, riwayat login, dan audit trail aktivitas.</p>
         </div>
         <button
           onClick={() => setModalUser({ name: '', email: '', role: 'Operator', status: 'Aktif', password: '' })}
-          className="bg-gradient-to-r from-[#0f294a] to-[#1d4ed8] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md flex items-center space-x-1.5"
+          className="bg-[#0b2447] hover:bg-[#123568] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition"
         >
           <UserPlus className="w-4 h-4" />
           <span>Tambah Pengguna</span>
         </button>
       </div>
 
-      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200/70 shadow-sm text-xs">
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {([['daftar', 'Daftar Pengguna'], ['akses', 'Hak Akses'], ['login', 'Riwayat Login'], ['audit', 'Audit Aktivitas']] as const).map(([k, l]) => (
           <button key={k} onClick={() => setSub(k)} className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === k ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
             {l}
@@ -62,7 +62,7 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
         ))}
       </div>
 
-      <div className="bg-white/95 p-5 rounded-3xl border border-slate-200/70 shadow-sm text-xs overflow-x-auto">
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto">
         {sub === 'daftar' && (
           <table className="w-full text-left">
             <thead>
