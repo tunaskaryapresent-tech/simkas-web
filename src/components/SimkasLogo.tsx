@@ -1,25 +1,44 @@
 'use client';
 
-export function SimkasLogo({ className = 'w-7 h-7', idSuffix = 'head' }: { className?: string; idSuffix?: string }) {
-  const gradId = `simkasShield_${idSuffix}`;
+export function SimkasLogo({
+  className = 'w-8 h-8',
+  idSuffix = 'brand',
+}: {
+  className?: string;
+  idSuffix?: string;
+}) {
+  const topFacet = `sk_top_${idSuffix}`;
+  const midFacet = `sk_mid_${idSuffix}`;
+
   return (
-    <svg viewBox="0 0 40 40" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M20 3L34 9.5V19.5C34 28.2 28 34.8 20 37.5C12 34.8 6 28.2 6 19.5V9.5L20 3Z"
-        fill={`url(#${gradId})`}
-        stroke="#FBBF24"
-        strokeWidth="1.6"
-      />
-      <rect x="12.5" y="21" width="3" height="6.5" rx="1" fill="#FFFFFF" />
-      <rect x="18.5" y="16.5" width="3" height="11" rx="1" fill="#FBBF24" />
-      <rect x="24.5" y="12.5" width="3" height="15" rx="1" fill="#FFFFFF" />
-      <path d="M12 14.5L19.5 11L27 9" stroke="#38BDF8" strokeWidth="1.7" strokeLinecap="round" />
+    <svg
+      viewBox="0 0 40 40"
+      className={className}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-label="SIMKAS"
+    >
       <defs>
-        <linearGradient id={gradId} x1="6" y1="3" x2="34" y2="37.5" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#1D4ED8" />
-          <stop offset="1" stopColor="#07182E" />
+        <linearGradient id={topFacet} x1="6" y1="4" x2="32" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3B97F3" />
+          <stop offset="100%" stopColor="#0D54A6" />
+        </linearGradient>
+        <linearGradient id={midFacet} x1="8" y1="20" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1664C0" />
+          <stop offset="100%" stopColor="#093672" />
         </linearGradient>
       </defs>
+
+      {/* Upper precision folded ribbon (corporate azure -> cobalt) */}
+      <path d="M11 6L33 6L27 14.5H5L11 6Z" fill={`url(#${topFacet})`} />
+      {/* Center interlocking diagonal pillar (sovereign gold accent) */}
+      <path d="M14.5 14.5H27L25.5 25.5H13L14.5 14.5Z" fill="#0B3F84" />
+      <path d="M15.8 14.5H21.2L19.7 25.5H14.3L15.8 14.5Z" fill="#E5A11C" />
+      {/* Lower folded ribbon (deep navy) */}
+      <path d="M13 25.5H35L29 34H7L13 25.5Z" fill={`url(#${midFacet})`} />
+      {/* Subtle architectural corner bevels */}
+      <path d="M27 14.5L33 6V12.5L27 19V14.5Z" fill="#093672" />
+      <path d="M7 34L13 25.5V30L7 34Z" fill="#3B97F3" />
     </svg>
   );
 }

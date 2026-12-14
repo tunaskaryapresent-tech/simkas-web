@@ -154,7 +154,8 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   if (!user) {
     return (
       <AuthOverlay
-        onSuccess={(u, msg) => {
+        onSuccess={(u, msg, yr) => {
+          if (yr) setActiveYear(yr);
           setUser(u);
           showBanner('success', 'Berhasil', msg);
         }}
@@ -177,8 +178,8 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 backdrop-blur-sm border border-amber-300/35 flex items-center justify-center shadow-inner shrink-0">
-              <SimkasLogo className="w-6 h-6 sm:w-7 sm:h-7" idSuffix="header" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white p-1.5 shadow-sm flex items-center justify-center shrink-0">
+              <SimkasLogo className="w-full h-full" idSuffix="header" />
             </div>
             <div className="leading-tight min-w-0">
               <h1 className="font-extrabold text-sm sm:text-lg tracking-wider text-white truncate">SIMKAS</h1>
