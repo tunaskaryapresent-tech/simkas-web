@@ -57,6 +57,13 @@ export async function getAppData(): Promise<AppDataPayload> {
   let satkerName = process.env.NEXT_PUBLIC_SATKER_NAME || 'KPU Kabupaten Sukabumi';
   let satkerCode = process.env.NEXT_PUBLIC_SATKER_CODE || '659021';
   let satkerAddress = 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi';
+  let satkerCity = 'Cibadak, Sukabumi';
+  let kpaName = '';
+  let kpaNip = '';
+  let ppkName = '';
+  let ppkNip = '';
+  let bendaharaName = '';
+  let bendaharaNip = '';
   let closedPeriods: string[] = [];
 
   for (const r of settingsRows) {
@@ -65,6 +72,13 @@ export async function getAppData(): Promise<AppDataPayload> {
     else if (r.key === 'satkerName') satkerName = r.value || satkerName;
     else if (r.key === 'satkerCode') satkerCode = r.value || satkerCode;
     else if (r.key === 'satkerAddress') satkerAddress = r.value || satkerAddress;
+    else if (r.key === 'satkerCity') satkerCity = r.value || satkerCity;
+    else if (r.key === 'kpaName') kpaName = r.value || '';
+    else if (r.key === 'kpaNip') kpaNip = r.value || '';
+    else if (r.key === 'ppkName') ppkName = r.value || '';
+    else if (r.key === 'ppkNip') ppkNip = r.value || '';
+    else if (r.key === 'bendaharaName') bendaharaName = r.value || '';
+    else if (r.key === 'bendaharaNip') bendaharaNip = r.value || '';
     else if (r.key === 'closedPeriods') {
       try {
         closedPeriods = JSON.parse(r.value || '[]');
@@ -228,7 +242,18 @@ export async function getAppData(): Promise<AppDataPayload> {
   });
 
   return {
-    satker: { name: satkerName, code: satkerCode, address: satkerAddress },
+    satker: {
+      name: satkerName,
+      code: satkerCode,
+      address: satkerAddress,
+      city: satkerCity,
+      kpaName,
+      kpaNip,
+      ppkName,
+      ppkNip,
+      bendaharaName,
+      bendaharaNip,
+    },
     activeYear: activeFiscalYear,
     closedPeriods,
     years: yearsRaw,

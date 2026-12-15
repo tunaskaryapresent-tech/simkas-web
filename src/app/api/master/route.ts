@@ -16,6 +16,13 @@ export async function POST(req: NextRequest) {
         satkerName: String(payload.satkerName || ''),
         satkerCode: String(payload.satkerCode || ''),
         satkerAddress: String(payload.satkerAddress || ''),
+        satkerCity: String(payload.satkerCity || 'Cibadak, Sukabumi'),
+        kpaName: String(payload.kpaName || ''),
+        kpaNip: String(payload.kpaNip || ''),
+        ppkName: String(payload.ppkName || ''),
+        ppkNip: String(payload.ppkNip || ''),
+        bendaharaName: String(payload.bendaharaName || ''),
+        bendaharaNip: String(payload.bendaharaNip || ''),
         activeFiscalYear: String(payload.activeFiscalYear || '2027'),
       };
       for (const [key, value] of Object.entries(updates)) {

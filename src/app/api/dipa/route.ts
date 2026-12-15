@@ -4,6 +4,7 @@ import { getSessionUser } from '@/lib/auth';
 import {
   appendAuditLog,
   appendCorrectionLog,
+  formatServerRp,
   inferJenisBelanja,
   inferProgramCode,
   parseRkbNumber,
@@ -14,6 +15,110 @@ export async function POST(req: NextRequest) {
     const payload = await req.json();
     const session = await getSessionUser();
     const userEmail = session?.email || String(payload.userEmail || 'admin');
+
+    if (payload.action === 'shiftBudget') {
+      const fromId = parseInt(String(payload.fromId || ''), 10);
+      const toId = parseInt(String(payload.toId || ''), 10);
+      const amount = parseFloat(String(payload.amount || 0)) || 0;
+      const reason = String(payload.reason || 'Pergeseran Anggaran / Revisi POK').trim();
+
+      if (!fromId || !toId || fromId === toId) {
+        return NextResponse.json({
+          ok: false,
+          message: 'Akun Asal dan Akun Tujuan wajib dipilih serta harus berbeda!',
+        });
+      }
+      if (amount <= 0) {
+        return NextResponse.json({ ok: false, message: 'Nominal pergeseran anggaran harus lebih dari Rp 0.' });
+      }
+
+      const [fromDipa, toDipa] = await Promise.all([
+        prisma.dipa.findUnique({ where: { id: fromId } }),
+        prisma.dipa.findUnique({ where: { id: toId } }),
+      ]);
+
+      if (!fromDipa || !toDipa) {
+        return NextResponse.json({ ok: false, message: 'Akun asal atau akun tujuan tidak ditemukan.' });
+      }
+      if (fromDipa.tahun !== toDipa.tahun) {
+        return NextResponse.json({
+          ok: false,
+          message: 'Pergeseran anggaran hanya boleh dilakukan dalam Tahun Anggaran yang sama!',
+        });
+      }
+
+      // Hitung realisasi akun asal agar pagu akhir tidak turun di bawah realisasi
+      const spentAgg = await prisma.transaction.aggregate({
+        _sum: { amount: true },
+        where: {
+          accountCode: fromDipa.code,
+          tahun: fromDipa.tahun,
+          sumberDana: fromDipa.sumberDana,
+          kodeProgram: fromDipa.kodeProgram,
+          jenisTransaksi: 'Kas Keluar',
+        },
+      });
+      const alreadySpent = spentAgg._sum.amount || 0;
+      const newFromPaguAkhir = fromDipa.paguAkhir - amount;
+      if (newFromPaguAkhir < alreadySpent) {
+        return NextResponse.json({
+          ok: false,
+          message: `Pagu akun asal ${fromDipa.code} tidak mencukupi! Sisa tersedia untuk digeser: ${formatServerRp(
+            Math.max(0, fromDipa.paguAkhir - alreadySpent)
+          )}.`,
+        });
+      }
+
+      const newFromRevisi = fromDipa.revisi - amount;
+      const newToRevisi = toDipa.revisi + amount;
+      const newToPaguAkhir = toDipa.paguAkhir + amount;
+
+      await prisma.$transaction([
+        prisma.dipa.update({
+          where: { id: fromDipa.id },
+          data: { revisi: newFromRevisi, paguAkhir: newFromPaguAkhir },
+        }),
+        prisma.dipa.update({
+          where: { id: toDipa.id },
+          data: { revisi: newToRevisi, paguAkhir: newToPaguAkhir },
+        }),
+      ]);
+
+      await Promise.all([
+        appendCorrectionLog(
+          `${fromDipa.code} (${fromDipa.tahun})`,
+          'Geser Anggaran (POK)',
+          'Revisi Pagu (-)',
+          fromDipa.revisi,
+          newFromRevisi,
+          `Geser ke ${toDipa.code} (${toDipa.kodeProgram}): ${reason}`,
+          userEmail
+        ),
+        appendCorrectionLog(
+          `${toDipa.code} (${toDipa.tahun})`,
+          'Geser Anggaran (POK)',
+          'Revisi Pagu (+)',
+          toDipa.revisi,
+          newToRevisi,
+          `Terima dari ${fromDipa.code} (${fromDipa.kodeProgram}): ${reason}`,
+          userEmail
+        ),
+        appendAuditLog(
+          userEmail,
+          userEmail,
+          'Geser Anggaran Antar Akun',
+          'Manajemen Anggaran',
+          `${fromDipa.code} (${fromDipa.kodeProgram}) -> ${toDipa.code} (${toDipa.kodeProgram}) sebesar ${formatServerRp(
+            amount
+          )} | ${reason}`
+        ),
+      ]);
+
+      return NextResponse.json({
+        ok: true,
+        message: `Berhasil menggeser ${formatServerRp(amount)} dari ${fromDipa.code} ke ${toDipa.code} (Netto Rp 0 / Seimbang)!`,
+      });
+    }
 
     if (payload.action === 'importRkb') {
       const tahun = String(payload.tahun || '2027').trim();

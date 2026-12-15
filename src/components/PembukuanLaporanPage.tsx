@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { downloadCsv, formatRupiah } from '@/lib/format';
+import { FileSpreadsheet, Printer } from 'lucide-react';
+import { formatRupiah } from '@/lib/format';
+import { downloadExcelWorkbook } from '@/lib/excel';
+import { PrintOfficialHeader, PrintSignatureBlock } from './PrintOfficial';
 import type { AppDataPayload } from '@/lib/types';
 
 interface Props {
@@ -24,6 +27,23 @@ const MONTHS = [
   ['11', 'November'],
   ['12', 'Desember'],
 ] as const;
+
+const BOOK_TITLES: Record<'bku' | 'pajak' | 'jurnal' | 'bukubesar', string> = {
+  bku: 'BUKU KAS UMUM (PENGELUARAN)',
+  pajak: 'BUKU PEMBANTU PAJAK',
+  jurnal: 'JURNAL UMUM PENGELUARAN',
+  bukubesar: 'BUKU BESAR AKUNTANSI',
+};
+
+const LAP_TITLES: Record<'lra' | 'program' | 'sumber' | 'transaksi' | 'gu' | 'hibah' | 'posisikas', string> = {
+  lra: 'LAPORAN REALISASI ANGGARAN (LRA)',
+  program: 'LAPORAN REALISASI PER PROGRAM (076.01.WA & 076.01.CQ)',
+  sumber: 'LAPORAN REALISASI PER SUMBER DANA (APBN & HIBAH)',
+  transaksi: 'LAPORAN RINCIAN TRANSAKSI PENGELUARAN',
+  gu: 'LAPORAN GANTI UANG PERSEDIAAN (GUP)',
+  hibah: 'LAPORAN PENGGUNAAN DANA HIBAH (SP2HL / SPHL)',
+  posisikas: 'LAPORAN POSISI KAS & REKENING BENDAHARA',
+};
 
 export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
   const [bookSub, setBookSub] = useState<'bku' | 'pajak' | 'jurnal' | 'bukubesar'>('bku');
@@ -57,49 +77,127 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
 
   const gus = appData.guList.filter((g) => effectiveYear === 'all' || String(g.tahun) === String(effectiveYear));
   const sphls = appData.sphlList.filter((s) => effectiveYear === 'all' || String(s.tahun) === String(effectiveYear));
+  const taxTxs = txs.filter((t) => t.pajak > 0);
 
-  function exportReport() {
-    if (lapSub === 'lra') {
-      downloadCsv(
-        `LRA_SIMKAS_${effectiveYear}.csv`,
-        ['Kode Akun', 'Uraian', 'Program', 'Sumber', 'Pagu Akhir', 'Realisasi', 'Sisa'],
-        dipas.map((d) => [d.code, d.description, d.kodeProgram, d.sumberDana, d.paguAkhir, d.realization, d.remaining])
-      );
-    } else if (lapSub === 'gu') {
-      downloadCsv(
-        `Laporan_GU_SIMKAS_${effectiveYear}.csv`,
-        ['No GU', 'Tanggal', 'Siklus', 'Program', 'Jumlah Tx', 'Nilai WA', 'Nilai CQ', 'Total Nilai', 'Status'],
-        gus.map((g) => [g.noGu, g.tanggalBuat, g.siklusKe, g.kodeProgram, g.jumlahTransaksi, g.nilaiWa, g.nilaiCq, g.totalNilai, g.status])
-      );
-    } else if (lapSub === 'hibah') {
-      downloadCsv(
-        `Laporan_Hibah_SIMKAS_${effectiveYear}.csv`,
-        ['No SPHL', 'Tanggal', 'Rekening', 'Nama Hibah', 'Tahap', 'Jumlah Tx', 'Total Nilai', 'Status'],
-        sphls.map((s) => [s.noSphl, s.tanggalBuat, s.noRekening, s.namaHibah, s.tahapKe, s.jumlahTransaksi, s.totalNilai, s.status])
-      );
-    } else {
-      downloadCsv(
-        `Laporan_Transaksi_SIMKAS_${effectiveYear}.csv`,
-        ['No BKU', 'Tanggal', 'Akun', 'Uraian', 'Program', 'Sumber', 'Jenis', 'Nilai', 'Pajak', 'Status'],
-        txs.map((t) => [t.bkuNo, t.bkuDate, t.accountCode, t.description, t.kodeProgram, t.sumberDana, t.jenisTransaksi, t.amount, t.pajak, t.statusVerifikasi])
-      );
-    }
+  function exportPembukuanXlsx() {
+    let running = 0;
+    const bkuRows = txs.map((t) => {
+      running += t.amount;
+      return [t.bkuDate, t.bkuNo, t.accountCode, t.sumberDana, t.kodeProgram, t.description, t.amount, running];
+    });
+    const pajakRows = taxTxs.map((t) => [t.bkuDate, t.bkuNo, t.jenisPajak, t.description, t.amount, t.pajak]);
+    const jurnalRows = txs.flatMap((t) => [
+      [t.bkuDate, t.bkuNo, `${t.accountCode} - Beban ${t.description}`, t.amount, 0],
+      [t.bkuDate, t.bkuNo, `Kas di Bendahara (${t.noRekening})`, 0, t.amount],
+    ]);
+
+    downloadExcelWorkbook(`Pembukuan_SIMKAS_TA_${activeYear}.xlsx`, [
+      {
+        name: 'Buku Kas Umum',
+        headers: ['Tanggal', 'No BKU', 'Kode Akun', 'Sumber Dana', 'Program', 'Uraian Belanja', 'Pengeluaran (Rp)', 'Akumulasi (Rp)'],
+        rows: bkuRows,
+      },
+      {
+        name: 'Buku Pembantu Pajak',
+        headers: ['Tanggal', 'No BKU', 'Jenis Pajak', 'Uraian', 'Nilai Bruto (Rp)', 'Potongan Pajak (Rp)'],
+        rows: pajakRows,
+      },
+      {
+        name: 'Jurnal Umum',
+        headers: ['Tanggal', 'Referensi', 'Akun Jurnal', 'Debit (Rp)', 'Kredit (Rp)'],
+        rows: jurnalRows,
+      },
+    ]);
+  }
+
+  function exportLaporanXlsx() {
+    downloadExcelWorkbook(`Laporan_Keuangan_SIMKAS_${effectiveYear}.xlsx`, [
+      {
+        name: 'LRA',
+        headers: ['Kode Akun', 'Uraian', 'Program', 'Sumber Dana', 'Pagu Akhir (Rp)', 'Realisasi (Rp)', 'Sisa Pagu (Rp)', 'Serapan (%)'],
+        rows: dipas.map((d) => [
+          d.code,
+          d.description,
+          d.kodeProgram,
+          d.sumberDana,
+          d.paguAkhir,
+          d.realization,
+          d.remaining,
+          d.paguAkhir > 0 ? Number(((d.realization / d.paguAkhir) * 100).toFixed(2)) : 0,
+        ]),
+      },
+      {
+        name: 'Rincian Transaksi',
+        headers: ['Tanggal', 'No BKU', 'Kode Akun', 'Program', 'Sumber Dana', 'Mekanisme', 'Penerima', 'Uraian', 'Nilai (Rp)', 'Pajak (Rp)', 'Status'],
+        rows: txs.map((t) => [
+          t.bkuDate,
+          t.bkuNo,
+          t.accountCode,
+          t.kodeProgram,
+          t.sumberDana,
+          t.mekanismeBayar,
+          t.recipient,
+          t.description,
+          t.amount,
+          t.pajak,
+          t.statusVerifikasi,
+        ]),
+      },
+      {
+        name: 'Laporan GU',
+        headers: ['No GU', 'Tanggal', 'Siklus', 'Program', 'Jumlah Tx', 'Nilai WA (Rp)', 'Nilai CQ (Rp)', 'Total Nilai (Rp)', 'Status'],
+        rows: gus.map((g) => [g.noGu, g.tanggalBuat, g.siklusKe, g.kodeProgram, g.jumlahTransaksi, g.nilaiWa, g.nilaiCq, g.totalNilai, g.status]),
+      },
+      {
+        name: 'Laporan Hibah',
+        headers: ['No SPHL', 'Tanggal', 'Rekening', 'Nama Hibah', 'Tahap', 'Jumlah Tx', 'Total Nilai (Rp)', 'Status'],
+        rows: sphls.map((s) => [s.noSphl, s.tanggalBuat, s.noRekening, s.namaHibah, s.tahapKe, s.jumlahTransaksi, s.totalNilai, s.status]),
+      },
+      {
+        name: 'Posisi Kas',
+        headers: ['No Rekening', 'Bank', 'Nama Rekening', 'Sumber Dana', 'Saldo Awal (Rp)', 'Mutasi Net (Rp)', 'Saldo Akhir (Rp)'],
+        rows: appData.accountsBank.map((r) => [r.noRekening, r.namaBank, r.namaRekening, r.sumberDana, r.saldoAwal, r.mutasiNet, r.saldoAkhir]),
+      },
+      {
+        name: 'Buku Pajak',
+        headers: ['Tanggal', 'No BKU', 'Jenis Pajak', 'Uraian', 'Nilai Bruto (Rp)', 'Potongan Pajak (Rp)'],
+        rows: taxTxs.map((t) => [t.bkuDate, t.bkuNo, t.jenisPajak, t.description, t.amount, t.pajak]),
+      },
+    ]);
   }
 
   if (mode === 'pembukuan') {
-    const taxTxs = txs.filter((t) => t.pajak > 0);
-    let runningBalance = 0;
+    let runningKeluar = 0;
+    const totalPajak = taxTxs.reduce((acc, t) => acc + t.pajak, 0);
 
     return (
-      <section className="page-section space-y-5">
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
-          <h2 className="text-lg font-extrabold text-[#0f294a]">Pembukuan &amp; Akuntansi</h2>
-          <p className="text-xs text-slate-500">
-            Buku Kas Umum, Buku Pembantu Pajak, Jurnal Umum, dan Buku Besar dengan pemetaan Akun Jurnal.
-          </p>
+      <section className="page-section space-y-4">
+        <div className="no-print bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-[#0b2447]">Pembukuan &amp; Akuntansi</h2>
+            <p className="text-xs text-slate-500">
+              Buku Kas Umum Pengeluaran, Buku Pembantu Pajak, Jurnal Umum, dan Buku Besar siap cetak resmi.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={exportPembukuanXlsx}
+              className="px-3.5 py-2 bg-[#0e7457] hover:bg-[#0a5c45] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Excel (.xlsx)</span>
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="px-3.5 py-2 bg-[#0b2447] hover:bg-[#123568] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Cetak / PDF</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
+        <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
           {([
             ['bku', 'Buku Kas Umum'],
             ['pajak', 'Buku Pembantu Pajak'],
@@ -112,7 +210,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
               className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
                 bookSub === k
                   ? 'simkas-subtab-btn-active font-semibold text-white'
-                  : 'font-medium text-slate-600 hover:bg-sky-50'
+                  : 'font-medium text-slate-600 hover:bg-slate-100'
               }`}
             >
               {l}
@@ -120,55 +218,71 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
           ))}
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto">
+        <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto print:border-0 print:shadow-none print:p-0">
+          <PrintOfficialHeader
+            satker={appData.satker}
+            title={BOOK_TITLES[bookSub]}
+            subtitle={`Tahun Anggaran ${activeYear}`}
+          />
+
           {bookSub === 'bku' && (
             <table className="w-full text-left">
               <thead>
-                <tr className="text-[#0f294a]">
+                <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                   <th className="py-2 px-3">Tanggal</th>
                   <th className="py-2 px-3">No. BKU</th>
-                  <th className="py-2 px-3">Uraian</th>
-                  <th className="py-2 px-3 text-right">Debit (Masuk)</th>
-                  <th className="py-2 px-3 text-right">Kredit (Keluar)</th>
-                  <th className="py-2 px-3 text-right">Saldo</th>
+                  <th className="py-2 px-3">Akun / Sumber</th>
+                  <th className="py-2 px-3">Uraian Pengeluaran</th>
+                  <th className="py-2 px-3 text-right">Pengeluaran (Rp)</th>
+                  <th className="py-2 px-3 text-right">Akumulasi (Rp)</th>
                 </tr>
               </thead>
               <tbody>
                 {txs.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-6 text-center text-slate-400">
-                      Belum ada catatan BKU pada TA {activeYear}.
+                      Belum ada catatan BKU pengeluaran pada TA {activeYear}.
                     </td>
                   </tr>
                 ) : (
                   txs.map((t) => {
-                    const debit = t.jenisTransaksi === 'Kas Masuk' ? t.amount : 0;
-                    const kredit = t.jenisTransaksi === 'Kas Keluar' ? t.amount : 0;
-                    runningBalance += debit - kredit;
+                    runningKeluar += t.amount;
                     return (
                       <tr key={t.id} className="border-b border-slate-100">
-                        <td className="py-2.5 px-3">{t.bkuDate}</td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-[#0f294a]">{t.bkuNo}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">{t.bkuDate}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447] whitespace-nowrap">{t.bkuNo}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="font-mono font-semibold text-[#0d4a94]">{t.accountCode}</span>
+                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 font-semibold">{t.sumberDana}</span>
+                        </td>
                         <td className="py-2.5 px-3">{t.description}</td>
-                        <td className="py-2.5 px-3 text-right text-emerald-700 font-semibold">
-                          {debit > 0 ? formatRupiah(debit) : '-'}
+                        <td className="py-2.5 px-3 text-right text-rose-700 font-semibold tabular-nums">
+                          {formatRupiah(t.amount)}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-rose-700 font-semibold">
-                          {kredit > 0 ? formatRupiah(kredit) : '-'}
+                        <td className="py-2.5 px-3 text-right font-bold text-[#0b2447] tabular-nums">
+                          {formatRupiah(runningKeluar)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold">{formatRupiah(runningBalance)}</td>
                       </tr>
                     );
                   })
                 )}
               </tbody>
+              {txs.length > 0 && (
+                <tfoot>
+                  <tr className="bg-slate-100 font-bold text-[#0b2447] border-t-2 border-slate-300">
+                    <td colSpan={4} className="py-2.5 px-3">TOTAL PENGELUARAN BKU TA {activeYear}</td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(runningKeluar)}</td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(runningKeluar)}</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           )}
 
           {bookSub === 'pajak' && (
             <table className="w-full text-left">
               <thead>
-                <tr className="text-[#0f294a]">
+                <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                   <th className="py-2 px-3">Tanggal</th>
                   <th className="py-2 px-3">No. BKU</th>
                   <th className="py-2 px-3">Jenis Pajak</th>
@@ -191,19 +305,27 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
                       <td className="py-2.5 px-3 font-mono font-bold">{t.bkuNo}</td>
                       <td className="py-2.5 px-3 font-semibold text-amber-700">{t.jenisPajak}</td>
                       <td className="py-2.5 px-3">{t.description}</td>
-                      <td className="py-2.5 px-3 text-right">{formatRupiah(t.amount)}</td>
-                      <td className="py-2.5 px-3 text-right font-bold text-amber-700">{formatRupiah(t.pajak)}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(t.amount)}</td>
+                      <td className="py-2.5 px-3 text-right font-bold text-amber-700 tabular-nums">{formatRupiah(t.pajak)}</td>
                     </tr>
                   ))
                 )}
               </tbody>
+              {taxTxs.length > 0 && (
+                <tfoot>
+                  <tr className="bg-slate-100 font-bold text-[#0b2447] border-t-2 border-slate-300">
+                    <td colSpan={5} className="py-2.5 px-3">TOTAL POTONGAN PAJAK</td>
+                    <td className="py-2.5 px-3 text-right text-amber-800 tabular-nums">{formatRupiah(totalPajak)}</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           )}
 
           {(bookSub === 'jurnal' || bookSub === 'bukubesar') && (
             <table className="w-full text-left">
               <thead>
-                <tr className="text-[#0f294a]">
+                <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                   <th className="py-2 px-3">Tanggal</th>
                   <th className="py-2 px-3">Referensi</th>
                   <th className="py-2 px-3">Akun Jurnal</th>
@@ -223,10 +345,10 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
                     <tr key={`${t.id}-d`} className="border-b border-slate-50">
                       <td className="py-2 px-3">{t.bkuDate}</td>
                       <td className="py-2 px-3 font-mono">{t.bkuNo}</td>
-                      <td className="py-2 px-3 font-semibold text-[#0f294a]">
+                      <td className="py-2 px-3 font-semibold text-[#0b2447]">
                         {t.accountCode} — Beban {t.description}
                       </td>
-                      <td className="py-2 px-3 text-right font-bold">{formatRupiah(t.amount)}</td>
+                      <td className="py-2 px-3 text-right font-bold tabular-nums">{formatRupiah(t.amount)}</td>
                       <td className="py-2 px-3 text-right">-</td>
                     </tr>,
                     <tr key={`${t.id}-k`} className="border-b border-slate-200 bg-slate-50/50">
@@ -234,19 +356,21 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
                       <td className="py-2 px-3" />
                       <td className="py-2 px-3 pl-8 text-slate-600">Kas di Bendahara ({t.noRekening})</td>
                       <td className="py-2 px-3 text-right">-</td>
-                      <td className="py-2 px-3 text-right font-bold">{formatRupiah(t.amount)}</td>
+                      <td className="py-2 px-3 text-right font-bold tabular-nums">{formatRupiah(t.amount)}</td>
                     </tr>,
                   ])
                 )}
               </tbody>
             </table>
           )}
+
+          <PrintSignatureBlock satker={appData.satker} showKpa={false} />
         </div>
       </section>
     );
   }
 
-  // LAPORAN KEUANGAN (7 sub-tabs matching original index.html)
+  // LAPORAN KEUANGAN (7 sub-tabs + Multi-Sheet .xlsx + Official Print Template)
   const paguWa = dipas.filter((d) => d.kodeProgram === 'WA').reduce((a, b) => a + b.paguAkhir, 0);
   const realWa = dipas.filter((d) => d.kodeProgram === 'WA').reduce((a, b) => a + b.realization, 0);
   const paguCq = dipas.filter((d) => d.kodeProgram === 'CQ').reduce((a, b) => a + b.paguAkhir, 0);
@@ -257,23 +381,48 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
   const paguHibah = dipas.filter((d) => d.sumberDana === 'HIBAH').reduce((a, b) => a + b.paguAkhir, 0);
   const realHibah = dipas.filter((d) => d.sumberDana === 'HIBAH').reduce((a, b) => a + b.realization, 0);
 
+  const totalPaguLra = dipas.reduce((a, b) => a + b.paguAkhir, 0);
+  const totalRealLra = dipas.reduce((a, b) => a + b.realization, 0);
+
   const years = appData.years.length ? appData.years.map((y) => y.tahun) : ['2027'];
   const uniqueAccounts = Array.from(new Map(appData.dipa.map((d) => [d.code, d])).values());
+  const selectedMonthLabel = bulan === 'all' ? 'Semua Bulan' : MONTHS.find(([m]) => m === bulan)?.[1] || bulan;
 
   return (
-    <section className="page-section space-y-5">
+    <section className="page-section space-y-4">
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm no-print">
-        <h2 className="text-lg font-extrabold text-[#0f294a]">Laporan Keuangan</h2>
-        <p className="text-xs text-slate-500">
-          Filter laporan terpadu berdasarkan tanggal transaksi, ekspor Excel (CSV), dan Cetak PDF.
-        </p>
-        <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-[#0b2447]">Laporan Keuangan</h2>
+            <p className="text-xs text-slate-500">
+              Filter laporan terpadu, ekspor Excel multi-sheet (.xlsx), dan cetak PDF resmi siap tanda tangan.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={exportLaporanXlsx}
+              className="bg-[#0e7457] hover:bg-[#0a5c45] text-white font-semibold py-2 px-3.5 rounded-lg text-xs inline-flex items-center gap-1.5 transition"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Excel (.xlsx)</span>
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="bg-[#0b2447] hover:bg-[#123568] text-white font-semibold py-2 px-3.5 rounded-lg text-xs inline-flex items-center gap-1.5 transition"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Cetak / PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 p-3.5 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end text-xs">
           <div>
             <label className="block font-semibold text-slate-600 mb-1">Tahun</label>
             <select
               value={lapTahun}
               onChange={(e) => setLapTahun(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-sky-200 rounded-lg"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
             >
               <option value="all">Semua Tahun</option>
               {years.map((y) => (
@@ -288,7 +437,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             <select
               value={bulan}
               onChange={(e) => setBulan(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-sky-200 rounded-lg"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
             >
               <option value="all">Semua Bulan</option>
               {MONTHS.map(([val, label]) => (
@@ -303,7 +452,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             <select
               value={sumber}
               onChange={(e) => setSumber(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-sky-200 rounded-lg"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
             >
               <option value="all">Semua</option>
               <option value="APBN">APBN</option>
@@ -315,21 +464,21 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             <select
               value={program}
               onChange={(e) => setProgram(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-sky-200 rounded-lg font-semibold"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-semibold"
             >
               <option value="all">Semua (WA &amp; CQ)</option>
               <option value="WA">WA - Dukungan Manajemen</option>
               <option value="CQ">CQ - Penyelenggaraan Pemilu</option>
             </select>
           </div>
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label className="block font-semibold text-slate-600 mb-1">Kode Akun</label>
             <select
               value={akun}
               onChange={(e) => setAkun(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-sky-200 rounded-lg"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
             >
-              <option value="all">Semua</option>
+              <option value="all">Semua Akun</option>
               {uniqueAccounts.map((d) => (
                 <option key={d.code} value={d.code}>
                   {d.code} - {d.description}
@@ -337,31 +486,10 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            onClick={() => setLapSub(lapSub)}
-            className="bg-[#0f294a] hover:bg-sky-800 text-white font-semibold py-2 px-3 rounded-lg"
-          >
-            Tampilkan Laporan
-          </button>
-          <div className="flex space-x-1.5">
-            <button
-              onClick={exportReport}
-              className="w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2 rounded-lg"
-            >
-              Excel
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="w-1/2 bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2 px-2 rounded-lg"
-            >
-              PDF
-            </button>
-          </div>
         </div>
       </div>
 
-      {/* Exact 7 sub-tabs matching original index.html (horizontal scroll on mobile) */}
+      {/* 7 Sub-tabs */}
       <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {([
           ['lra', 'Realisasi Anggaran'],
@@ -378,7 +506,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               lapSub === k
                 ? 'simkas-subtab-btn-active font-semibold text-white'
-                : 'font-medium text-slate-600 hover:bg-sky-50'
+                : 'font-medium text-slate-600 hover:bg-slate-100'
             }`}
           >
             {l}
@@ -386,20 +514,18 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         ))}
       </div>
 
-      <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto">
-        <div className="mb-4 pb-3 border-b">
-          <div className="font-extrabold text-sm text-[#0f294a]">
-            {appData.satker.name} (Kode Satker: {appData.satker.code})
-          </div>
-          <div className="text-slate-500">
-            Tahun Anggaran {effectiveYear === 'all' ? 'Semua Tahun' : effectiveYear}
-          </div>
-        </div>
+      {/* Printable Official Document Area */}
+      <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto print:border-0 print:shadow-none print:p-0">
+        <PrintOfficialHeader
+          satker={appData.satker}
+          title={LAP_TITLES[lapSub]}
+          subtitle={`TA ${effectiveYear === 'all' ? 'Semua Tahun' : effectiveYear} • Periode: ${selectedMonthLabel}`}
+        />
 
         {lapSub === 'lra' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">Kode</th>
                 <th className="py-2 px-3">Uraian</th>
                 <th className="py-2 px-3">Program</th>
@@ -407,54 +533,84 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
                 <th className="py-2 px-3 text-right">Pagu Akhir</th>
                 <th className="py-2 px-3 text-right">Realisasi</th>
                 <th className="py-2 px-3 text-right">Sisa</th>
+                <th className="py-2 px-3 text-right">%</th>
               </tr>
             </thead>
             <tbody>
-              {dipas.map((d) => (
-                <tr key={d.id} className="border-b border-slate-100">
-                  <td className="py-2 px-3 font-mono font-bold">{d.code}</td>
-                  <td className="py-2 px-3">{d.description}</td>
-                  <td className="py-2 px-3">{d.kodeProgram}</td>
-                  <td className="py-2 px-3">{d.sumberDana}</td>
-                  <td className="py-2 px-3 text-right font-semibold">{formatRupiah(d.paguAkhir)}</td>
-                  <td className="py-2 px-3 text-right text-emerald-700 font-semibold">{formatRupiah(d.realization)}</td>
-                  <td className="py-2 px-3 text-right font-bold">{formatRupiah(d.remaining)}</td>
-                </tr>
-              ))}
+              {dipas.map((d) => {
+                const pct = d.paguAkhir > 0 ? (d.realization / d.paguAkhir) * 100 : 0;
+                return (
+                  <tr key={d.id} className="border-b border-slate-100">
+                    <td className="py-2 px-3 font-mono font-bold">{d.code}</td>
+                    <td className="py-2 px-3">{d.description}</td>
+                    <td className="py-2 px-3">{d.kodeProgram}</td>
+                    <td className="py-2 px-3">{d.sumberDana}</td>
+                    <td className="py-2 px-3 text-right font-semibold tabular-nums">{formatRupiah(d.paguAkhir)}</td>
+                    <td className="py-2 px-3 text-right text-emerald-700 font-semibold tabular-nums">{formatRupiah(d.realization)}</td>
+                    <td className="py-2 px-3 text-right font-bold tabular-nums">{formatRupiah(d.remaining)}</td>
+                    <td className={`py-2 px-3 text-right font-bold tabular-nums ${pct >= 80 ? 'text-amber-700' : 'text-slate-600'}`}>
+                      {pct.toFixed(1)}%
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
+            <tfoot>
+              <tr className="bg-slate-100 font-extrabold text-[#0b2447] border-t-2 border-slate-300">
+                <td colSpan={4} className="py-2.5 px-3">TOTAL REALISASI ANGGARAN</td>
+                <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(totalPaguLra)}</td>
+                <td className="py-2.5 px-3 text-right text-emerald-700 tabular-nums">{formatRupiah(totalRealLra)}</td>
+                <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(totalPaguLra - totalRealLra)}</td>
+                <td className="py-2.5 px-3 text-right tabular-nums">
+                  {totalPaguLra > 0 ? ((totalRealLra / totalPaguLra) * 100).toFixed(1) : '0.0'}%
+                </td>
+              </tr>
+            </tfoot>
           </table>
         )}
 
         {lapSub === 'program' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl border bg-sky-50/40 space-y-1.5">
-              <div className="font-bold text-[#0f294a]">076.01.WA — Dukungan Manajemen</div>
-              <div>Pagu: <strong>{formatRupiah(paguWa)}</strong></div>
-              <div>Realisasi: <strong className="text-emerald-700">{formatRupiah(realWa)}</strong> ({paguWa > 0 ? ((realWa / paguWa) * 100).toFixed(1) : '0.0'}%)</div>
-              <div>Sisa: <strong>{formatRupiah(paguWa - realWa)}</strong></div>
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <div className="font-bold text-[#0b2447]">076.01.WA — Dukungan Manajemen</div>
+              <div>Pagu: <strong className="tabular-nums">{formatRupiah(paguWa)}</strong></div>
+              <div>
+                Realisasi: <strong className="text-emerald-700 tabular-nums">{formatRupiah(realWa)}</strong> (
+                {paguWa > 0 ? ((realWa / paguWa) * 100).toFixed(1) : '0.0'}%)
+              </div>
+              <div>Sisa: <strong className="tabular-nums">{formatRupiah(paguWa - realWa)}</strong></div>
             </div>
-            <div className="p-4 rounded-2xl border bg-indigo-50/40 space-y-1.5">
-              <div className="font-bold text-indigo-800">076.01.CQ — Penyelenggaraan Pemilu</div>
-              <div>Pagu: <strong>{formatRupiah(paguCq)}</strong></div>
-              <div>Realisasi: <strong className="text-emerald-700">{formatRupiah(realCq)}</strong> ({paguCq > 0 ? ((realCq / paguCq) * 100).toFixed(1) : '0.0'}%)</div>
-              <div>Sisa: <strong>{formatRupiah(paguCq - realCq)}</strong></div>
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <div className="font-bold text-[#0d4a94]">076.01.CQ — Penyelenggaraan Pemilu</div>
+              <div>Pagu: <strong className="tabular-nums">{formatRupiah(paguCq)}</strong></div>
+              <div>
+                Realisasi: <strong className="text-emerald-700 tabular-nums">{formatRupiah(realCq)}</strong> (
+                {paguCq > 0 ? ((realCq / paguCq) * 100).toFixed(1) : '0.0'}%)
+              </div>
+              <div>Sisa: <strong className="tabular-nums">{formatRupiah(paguCq - realCq)}</strong></div>
             </div>
           </div>
         )}
 
         {lapSub === 'sumber' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl border bg-sky-50/40 space-y-1.5">
-              <div className="font-bold text-[#0f294a]">APBN — Rupiah Murni (01)</div>
-              <div>Total Pagu: <strong>{formatRupiah(paguApbn)}</strong></div>
-              <div>Realisasi: <strong className="text-emerald-700">{formatRupiah(realApbn)}</strong> ({paguApbn > 0 ? ((realApbn / paguApbn) * 100).toFixed(1) : '0.0'}%)</div>
-              <div>Sisa Pagu: <strong>{formatRupiah(paguApbn - realApbn)}</strong></div>
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <div className="font-bold text-[#0b2447]">APBN — Rupiah Murni (01)</div>
+              <div>Total Pagu: <strong className="tabular-nums">{formatRupiah(paguApbn)}</strong></div>
+              <div>
+                Realisasi: <strong className="text-emerald-700 tabular-nums">{formatRupiah(realApbn)}</strong> (
+                {paguApbn > 0 ? ((realApbn / paguApbn) * 100).toFixed(1) : '0.0'}%)
+              </div>
+              <div>Sisa Pagu: <strong className="tabular-nums">{formatRupiah(paguApbn - realApbn)}</strong></div>
             </div>
-            <div className="p-4 rounded-2xl border bg-emerald-50/40 space-y-1.5">
+            <div className="p-4 rounded-xl border border-slate-200 bg-emerald-50/40 space-y-1.5">
               <div className="font-bold text-emerald-800">HIBAH — Hibah Langsung Dalam Negeri (04)</div>
-              <div>Total Pagu: <strong>{formatRupiah(paguHibah)}</strong></div>
-              <div>Realisasi: <strong className="text-emerald-700">{formatRupiah(realHibah)}</strong> ({paguHibah > 0 ? ((realHibah / paguHibah) * 100).toFixed(1) : '0.0'}%)</div>
-              <div>Sisa Pagu: <strong>{formatRupiah(paguHibah - realHibah)}</strong></div>
+              <div>Total Pagu: <strong className="tabular-nums">{formatRupiah(paguHibah)}</strong></div>
+              <div>
+                Realisasi: <strong className="text-emerald-700 tabular-nums">{formatRupiah(realHibah)}</strong> (
+                {paguHibah > 0 ? ((realHibah / paguHibah) * 100).toFixed(1) : '0.0'}%)
+              </div>
+              <div>Sisa Pagu: <strong className="tabular-nums">{formatRupiah(paguHibah - realHibah)}</strong></div>
             </div>
           </div>
         )}
@@ -462,7 +618,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         {lapSub === 'transaksi' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">Tanggal</th>
                 <th className="py-2 px-3">No. BKU</th>
                 <th className="py-2 px-3">Akun</th>
@@ -473,7 +629,11 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             </thead>
             <tbody>
               {txs.length === 0 ? (
-                <tr><td colSpan={6} className="py-6 text-center text-slate-400">Tidak ada rincian transaksi.</td></tr>
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                    Tidak ada rincian transaksi.
+                  </td>
+                </tr>
               ) : (
                 txs.map((t) => (
                   <tr key={t.id} className="border-b border-slate-100">
@@ -482,7 +642,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
                     <td className="py-2 px-3 font-mono">{t.accountCode}</td>
                     <td className="py-2 px-3">{t.description}</td>
                     <td className="py-2 px-3">{t.sumberDana}</td>
-                    <td className="py-2 px-3 text-right font-bold">{formatRupiah(t.amount)}</td>
+                    <td className="py-2 px-3 text-right font-bold tabular-nums">{formatRupiah(t.amount)}</td>
                   </tr>
                 ))
               )}
@@ -493,7 +653,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         {lapSub === 'gu' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">No. GU</th>
                 <th className="py-2 px-3">Tanggal</th>
                 <th className="py-2 px-3">Siklus</th>
@@ -505,16 +665,20 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             </thead>
             <tbody>
               {gus.length === 0 ? (
-                <tr><td colSpan={7} className="py-6 text-center text-slate-400">Belum ada laporan GU.</td></tr>
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                    Belum ada laporan GU.
+                  </td>
+                </tr>
               ) : (
                 gus.map((g) => (
                   <tr key={g.id} className="border-b border-slate-100">
-                    <td className="py-2 px-3 font-mono font-bold text-[#0f294a]">{g.noGu}</td>
+                    <td className="py-2 px-3 font-mono font-bold text-[#0b2447]">{g.noGu}</td>
                     <td className="py-2 px-3">{g.tanggalBuat}</td>
                     <td className="py-2 px-3">Siklus {g.siklusKe}</td>
-                    <td className="py-2 px-3 text-right">{formatRupiah(g.nilaiWa)}</td>
-                    <td className="py-2 px-3 text-right">{formatRupiah(g.nilaiCq)}</td>
-                    <td className="py-2 px-3 text-right font-bold">{formatRupiah(g.totalNilai)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums">{formatRupiah(g.nilaiWa)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums">{formatRupiah(g.nilaiCq)}</td>
+                    <td className="py-2 px-3 text-right font-bold tabular-nums">{formatRupiah(g.totalNilai)}</td>
                     <td className="py-2 px-3">{g.status}</td>
                   </tr>
                 ))
@@ -526,7 +690,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         {lapSub === 'hibah' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">No. SPHL</th>
                 <th className="py-2 px-3">Tanggal</th>
                 <th className="py-2 px-3">Rekening</th>
@@ -538,16 +702,20 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
             </thead>
             <tbody>
               {sphls.length === 0 ? (
-                <tr><td colSpan={7} className="py-6 text-center text-slate-400">Belum ada laporan SP2HL / Hibah.</td></tr>
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-slate-400">
+                    Belum ada laporan SP2HL / Hibah.
+                  </td>
+                </tr>
               ) : (
                 sphls.map((s) => (
                   <tr key={s.id} className="border-b border-slate-100">
-                    <td className="py-2 px-3 font-mono font-bold text-[#0f294a]">{s.noSphl}</td>
+                    <td className="py-2 px-3 font-mono font-bold text-[#0b2447]">{s.noSphl}</td>
                     <td className="py-2 px-3">{s.tanggalBuat}</td>
                     <td className="py-2 px-3 font-mono">{s.noRekening}</td>
                     <td className="py-2 px-3">{s.namaHibah}</td>
                     <td className="py-2 px-3">{s.jumlahTransaksi} tx</td>
-                    <td className="py-2 px-3 text-right font-bold">{formatRupiah(s.totalNilai)}</td>
+                    <td className="py-2 px-3 text-right font-bold tabular-nums">{formatRupiah(s.totalNilai)}</td>
                     <td className="py-2 px-3">{s.status}</td>
                   </tr>
                 ))
@@ -559,7 +727,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         {lapSub === 'posisikas' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">No. Rekening</th>
                 <th className="py-2 px-3">Bank</th>
                 <th className="py-2 px-3">Nama Rekening</th>
@@ -576,14 +744,16 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
                   <td className="py-2 px-3">{r.namaBank}</td>
                   <td className="py-2 px-3">{r.namaRekening}</td>
                   <td className="py-2 px-3">{r.sumberDana}</td>
-                  <td className="py-2 px-3 text-right">{formatRupiah(r.saldoAwal)}</td>
-                  <td className="py-2 px-3 text-right">{formatRupiah(r.mutasiNet)}</td>
-                  <td className="py-2 px-3 text-right font-bold text-emerald-700">{formatRupiah(r.saldoAkhir)}</td>
+                  <td className="py-2 px-3 text-right tabular-nums">{formatRupiah(r.saldoAwal)}</td>
+                  <td className="py-2 px-3 text-right tabular-nums">{formatRupiah(r.mutasiNet)}</td>
+                  <td className="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">{formatRupiah(r.saldoAkhir)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+
+        <PrintSignatureBlock satker={appData.satker} showKpa={true} />
       </div>
     </section>
   );

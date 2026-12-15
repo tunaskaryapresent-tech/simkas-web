@@ -16,10 +16,17 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
   const [sub, setSub] = useState<'satker' | 'tahun' | 'sumber' | 'kegiatan' | 'rekening' | 'penyedia' | 'pmk'>('satker');
   const [saving, setSaving] = useState(false);
 
-  // Satker form
+  // Satker & Pejabat form
   const [satkerName, setSatkerName] = useState(appData.satker.name);
   const [satkerCode, setSatkerCode] = useState(appData.satker.code);
   const [satkerAddress, setSatkerAddress] = useState(appData.satker.address);
+  const [satkerCity, setSatkerCity] = useState(appData.satker.city || 'Cibadak, Sukabumi');
+  const [kpaName, setKpaName] = useState(appData.satker.kpaName || '');
+  const [kpaNip, setKpaNip] = useState(appData.satker.kpaNip || '');
+  const [ppkName, setPpkName] = useState(appData.satker.ppkName || '');
+  const [ppkNip, setPpkNip] = useState(appData.satker.ppkNip || '');
+  const [bendaharaName, setBendaharaName] = useState(appData.satker.bendaharaName || '');
+  const [bendaharaNip, setBendaharaNip] = useState(appData.satker.bendaharaNip || '');
   const [satkerYear, setSatkerYear] = useState(activeYear);
 
   // Tahun form
@@ -88,6 +95,13 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
       satkerName,
       satkerCode,
       satkerAddress,
+      satkerCity,
+      kpaName,
+      kpaNip,
+      ppkName,
+      ppkNip,
+      bendaharaName,
+      bendaharaNip,
       activeFiscalYear: satkerYear,
     });
   }
@@ -176,26 +190,65 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'satker' && (
           <form onSubmit={handleSaveSatker} className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
-            <h3 className="md:col-span-2 font-bold text-sm text-[#0f294a]">Identitas Satuan Kerja &amp; Tahun Anggaran Aktif</h3>
+            <h3 className="md:col-span-2 font-bold text-sm text-[#0f294a]">
+              Identitas Satuan Kerja, Tahun Anggaran &amp; Pejabat Penandatangan
+            </h3>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Nama Satker</label>
-              <input value={satkerName} onChange={(e) => setSatkerName(e.target.value)} required className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg" />
+              <input value={satkerName} onChange={(e) => setSatkerName(e.target.value)} required className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Kode Satker</label>
-              <input value={satkerCode} onChange={(e) => setSatkerCode(e.target.value)} required className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg font-mono" />
+              <input value={satkerCode} onChange={(e) => setSatkerCode(e.target.value)} required className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono" />
             </div>
             <div className="md:col-span-2">
-              <label className="block font-semibold text-slate-700 mb-1">Alamat Satker</label>
-              <input value={satkerAddress} onChange={(e) => setSatkerAddress(e.target.value)} className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg" />
+              <label className="block font-semibold text-slate-700 mb-1">Alamat Satker (Kop Surat)</label>
+              <input value={satkerAddress} onChange={(e) => setSatkerAddress(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Kota / Tempat Tanda Tangan</label>
+              <input value={satkerCity} onChange={(e) => setSatkerCity(e.target.value)} placeholder="Cibadak, Sukabumi" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
             </div>
             <div>
               <label className="block font-semibold text-slate-700 mb-1">Tahun Anggaran Aktif Default</label>
-              <input value={satkerYear} onChange={(e) => setSatkerYear(e.target.value)} required className="w-full px-3 py-2 bg-sky-50/50 border border-slate-300 rounded-lg" />
+              <input value={satkerYear} onChange={(e) => setSatkerYear(e.target.value)} required className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
             </div>
-            <div className="md:col-span-2 flex justify-end">
-              <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0f294a] hover:bg-sky-800 text-white font-semibold rounded-xl">
-                {saving ? 'Menyimpan...' : 'Simpan Identitas Satker'}
+
+            <div className="md:col-span-2 pt-3 border-t border-slate-200">
+              <div className="font-bold text-xs text-[#0b2447] uppercase tracking-wide mb-2">
+                Pejabat Penandatangan Dokumen Resmi (Cetak BKU, LRA, GUP &amp; Kwitansi)
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nama KPA / Sekretaris</label>
+                  <input value={kpaName} onChange={(e) => setKpaName(e.target.value)} placeholder="Nama Lengkap & Gelar" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">NIP KPA</label>
+                  <input value={kpaNip} onChange={(e) => setKpaNip(e.target.value)} placeholder="19xxxxxxxxxxxxxx" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nama PPK (Pejabat Pembuat Komitmen)</label>
+                  <input value={ppkName} onChange={(e) => setPpkName(e.target.value)} placeholder="Nama Lengkap & Gelar" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">NIP PPK</label>
+                  <input value={ppkNip} onChange={(e) => setPpkNip(e.target.value)} placeholder="19xxxxxxxxxxxxxx" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nama Bendahara Pengeluaran</label>
+                  <input value={bendaharaName} onChange={(e) => setBendaharaName(e.target.value)} placeholder="Nama Lengkap & Gelar" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">NIP Bendahara Pengeluaran</label>
+                  <input value={bendaharaNip} onChange={(e) => setBendaharaNip(e.target.value)} placeholder="19xxxxxxxxxxxxxx" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono" />
+                </div>
+              </div>
+            </div>
+
+            <div className="md:col-span-2 flex justify-end pt-2">
+              <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg">
+                {saving ? 'Menyimpan...' : 'Simpan Identitas & Pejabat'}
               </button>
             </div>
           </form>

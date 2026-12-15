@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { CheckCircle, FileSpreadsheet, Plus, PlusCircle, Trash2 } from 'lucide-react';
-import { downloadCsv, formatRupiah } from '@/lib/format';
+import { formatRupiah } from '@/lib/format';
+import { downloadExcelWorkbook } from '@/lib/excel';
 import type { AppDataPayload } from '@/lib/types';
 
 interface Props {
@@ -73,34 +74,68 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
     }
   }
 
-  function exportGuCsv() {
-    const headers = [
-      'No GU',
-      'Tahun',
-      'Tanggal',
-      'Siklus',
-      'Program',
-      'Jumlah Transaksi',
-      'Total Nilai (Rp)',
-      'Nilai WA',
-      'Nilai CQ',
-      'Status',
-      'Keterangan',
-    ];
-    const rows = gus.map((g) => [
-      g.noGu,
-      g.tahun,
-      g.tanggalBuat,
-      g.siklusKe,
-      g.kodeProgram,
-      g.jumlahTransaksi,
-      g.totalNilai,
-      g.nilaiWa,
-      g.nilaiCq,
-      g.status,
-      g.keterangan,
+  function exportGuXlsx() {
+    const guTxs = appData.transactions.filter(
+      (t) => String(t.tahun) === String(activeYear) && t.sumberDana === 'APBN' && Boolean(t.noGu)
+    );
+    downloadExcelWorkbook(`Rekap_Bahan_GU_TA_${activeYear}.xlsx`, [
+      {
+        name: 'Rekap Siklus GU',
+        headers: [
+          'No GU',
+          'Tahun',
+          'Tanggal',
+          'Siklus Ke',
+          'Program',
+          'Jumlah Transaksi',
+          'Nilai WA (Rp)',
+          'Nilai CQ (Rp)',
+          'Total Nilai (Rp)',
+          'Status',
+          'Keterangan',
+        ],
+        rows: gus.map((g) => [
+          g.noGu,
+          g.tahun,
+          g.tanggalBuat,
+          g.siklusKe,
+          g.kodeProgram,
+          g.jumlahTransaksi,
+          g.nilaiWa,
+          g.nilaiCq,
+          g.totalNilai,
+          g.status,
+          g.keterangan || '-',
+        ]),
+      },
+      {
+        name: 'Rincian Transaksi GU',
+        headers: [
+          'No GU',
+          'Tanggal BKU',
+          'No BKU',
+          'Kode Akun',
+          'Program',
+          'Uraian Belanja',
+          'Penerima',
+          'Nilai (Rp)',
+          'Pajak (Rp)',
+          'Status Verifikasi',
+        ],
+        rows: guTxs.map((t) => [
+          t.noGu,
+          t.bkuDate,
+          t.bkuNo,
+          t.accountCode,
+          t.kodeProgram,
+          t.description,
+          t.recipient,
+          t.amount,
+          t.pajak,
+          t.statusVerifikasi,
+        ]),
+      },
     ]);
-    downloadCsv(`Rekap_GU_TA_${activeYear}.csv`, headers, rows);
   }
 
   return (
@@ -113,11 +148,11 @@ export function GuPage({ appData, activeYear, onRefresh, showBanner, onQuickInpu
           </p>
         </div>
         <button
-          onClick={exportGuCsv}
+          onClick={exportGuXlsx}
           className="bg-[#0e7457] hover:bg-[#0a5c45] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center space-x-1.5 transition"
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>Ekspor Bahan GU ke Excel</span>
+          <span>Ekspor Bahan GU (.xlsx)</span>
         </button>
       </div>
 

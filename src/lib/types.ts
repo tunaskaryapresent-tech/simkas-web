@@ -9,6 +9,13 @@ export interface SatkerInfo {
   name: string;
   code: string;
   address: string;
+  city?: string;
+  kpaName?: string;
+  kpaNip?: string;
+  ppkName?: string;
+  ppkNip?: string;
+  bendaharaName?: string;
+  bendaharaNip?: string;
 }
 
 export interface MasterTahunItem {

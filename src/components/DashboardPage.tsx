@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import {
+  AlertTriangle,
   BarChart3,
   Building2,
   CalendarCheck,
@@ -49,6 +50,10 @@ export function DashboardPage({
     .slice()
     .reverse()
     .slice(0, 6);
+
+  const warning80Accounts = appData.dipa
+    .filter((d) => String(d.tahun) === String(activeYear) && d.paguAkhir > 0 && (d.realization / d.paguAkhir) * 100 >= 80)
+    .sort((a, b) => b.realization / b.paguAkhir - a.realization / a.paguAkhir);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -119,6 +124,50 @@ export function DashboardPage({
           </button>
         </div>
       </div>
+
+      {/* Peringatan Otomatis Serapan Anggaran >= 80% */}
+      {warning80Accounts.length > 0 && (
+        <div className="bg-amber-50 border border-amber-300 border-l-4 border-l-amber-600 rounded-xl p-4 shadow-sm space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-bold text-amber-900">
+                Peringatan Serapan Anggaran &ge; 80% ({warning80Accounts.length} Akun TA {activeYear})
+              </div>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                Akun berikut telah mendekati atau mencapai batas pagu. Pertimbangkan pengendalian belanja atau pergeseran POK di Manajemen Anggaran.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {warning80Accounts.slice(0, 6).map((acc) => {
+              const pct = acc.paguAkhir > 0 ? (acc.realization / acc.paguAkhir) * 100 : 0;
+              const isOver = pct >= 100;
+              return (
+                <div
+                  key={acc.id}
+                  className={`px-3 py-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                    isOver ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-white border-amber-200 text-slate-800'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono font-bold text-[#0b2447] truncate">
+                      {acc.code} <span className="font-sans font-medium text-slate-500">({acc.kodeProgram} • {acc.sumberDana})</span>
+                    </div>
+                    <div className="text-[10px] text-slate-600 truncate">{acc.description}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className={`px-1.5 py-0.5 rounded font-bold tabular-nums ${isOver ? 'bg-rose-600 text-white' : 'bg-amber-200 text-amber-900'}`}>
+                      {pct.toFixed(1)}%
+                    </span>
+                    <div className="text-[10px] text-slate-500 tabular-nums mt-0.5">Sisa {formatRupiah(acc.remaining)}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* SINGLE AUTHORITATIVE PAGU & REALISASI SECTION (APBN + HIBAH — NO DUPLICATION) */}
       <div className="space-y-3.5">
@@ -397,13 +446,7 @@ export function DashboardPage({
                       <div className="min-w-0">
                         <div className="flex items-center space-x-1.5">
                           <span className="font-semibold text-[#0b2447]">
-                            {tx.jenisTransaksi === 'Kas Masuk'
-                              ? isHibah
-                                ? 'Penerimaan Hibah'
-                                : 'Kas Masuk APBN'
-                              : isHibah
-                              ? 'Pengeluaran Hibah'
-                              : 'Transaksi APBN'}
+                            {isHibah ? 'Pengeluaran Hibah' : 'Pengeluaran APBN'}
                           </span>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
