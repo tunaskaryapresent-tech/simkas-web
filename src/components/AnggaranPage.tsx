@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { DownloadCloud, FileDiff, FileSpreadsheet, Plus, X } from 'lucide-react';
-import { formatRupiah, getPaguSisaMeta } from '@/lib/format';
+import { DownloadCloud, FileDiff, FileSpreadsheet, LayoutList, Plus, Table2, X } from 'lucide-react';
+import { downloadCsv, formatRupiah, getPaguSisaMeta } from '@/lib/format';
 import type { AppDataPayload, DipaItem } from '@/lib/types';
 
 interface Props {
@@ -14,6 +14,8 @@ interface Props {
 
 export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Props) {
   const [sub, setSub] = useState<'daftar' | 'monitoring'>('daftar');
+  const [viewMode, setViewMode] = useState<'tabel' | 'list'>('tabel');
+  const [groupListView, setGroupListView] = useState(true);
   const [search, setSearch] = useState('');
   const [listFilter, setListFilter] = useState<'ALL' | 'APBN' | 'HIBAH' | 'WA' | 'CQ'>('ALL');
   const [saving, setSaving] = useState(false);
@@ -59,6 +61,57 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
   const totReal = filteredList.reduce((a, b) => a + b.realization, 0);
   const totSisa = filteredList.reduce((a, b) => a + b.remaining, 0);
   const totMeta = getPaguSisaMeta(totAkhir, totSisa, totReal);
+
+  const groupedAccounts = (() => {
+    const map = new Map<
+      string,
+      { key: string; program: string; sumber: string; jenisBelanja: string; items: DipaItem[]; totalPagu: number; totalReal: number; totalSisa: number }
+    >();
+    for (const d of filteredList) {
+      const key = `${d.kodeProgram}__${d.sumberDana}__${d.jenisBelanja || 'Lainnya'}`;
+      let grp = map.get(key);
+      if (!grp) {
+        grp = {
+          key,
+          program: d.kodeProgram,
+          sumber: d.sumberDana,
+          jenisBelanja: d.jenisBelanja || 'Belanja Lainnya',
+          items: [],
+          totalPagu: 0,
+          totalReal: 0,
+          totalSisa: 0,
+        };
+        map.set(key, grp);
+      }
+      grp.items.push(d);
+      grp.totalPagu += d.paguAkhir;
+      grp.totalReal += d.realization;
+      grp.totalSisa += d.remaining;
+    }
+    return Array.from(map.values());
+  })();
+
+  function exportListAkunCsv() {
+    downloadCsv(
+      `List_Akun_Anggaran_TA_${activeYear}.csv`,
+      ['No', 'Kode Akun', 'Uraian Akun', 'Program', 'Sumber Dana', 'Jenis Belanja', 'Klasifikasi', 'Akun Jurnal', 'Pagu Awal', 'Revisi', 'Pagu Akhir', 'Realisasi', 'Sisa Pagu'],
+      filteredList.map((d, i) => [
+        i + 1,
+        d.code,
+        d.description,
+        d.kodeProgram,
+        d.sumberDana,
+        d.jenisBelanja,
+        d.classification,
+        d.akunJurnal,
+        d.paguAwal,
+        d.revisi,
+        d.paguAkhir,
+        d.realization,
+        d.remaining,
+      ])
+    );
+  }
 
   async function submitDipa(e: React.FormEvent) {
     e.preventDefault();
@@ -240,31 +293,288 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'daftar' ? (
           <div className="space-y-4">
-            <div className="flex overflow-x-auto no-scrollbar items-center gap-1.5 pb-0.5">
-              {(['ALL', 'APBN', 'HIBAH', 'WA', 'CQ'] as const).map((f) => (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex overflow-x-auto no-scrollbar items-center gap-1.5 pb-0.5">
+                {(['ALL', 'APBN', 'HIBAH', 'WA', 'CQ'] as const).map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => setListFilter(f)}
+                    className={`shrink-0 px-3 py-1.5 rounded-lg font-semibold transition ${listFilter === f ? 'bg-[#0b2447] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  >
+                    {f === 'ALL' ? `Semua (${baseList.length})` : f === 'WA' ? 'Program WA' : f === 'CQ' ? 'Program CQ' : f === 'HIBAH' ? 'Hibah' : f}
+                  </button>
+                ))}
+              </div>
+
+              {/* View Mode Switcher: Versi Tabel vs Versi List Akun Lengkap */}
+              <div className="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-lg self-start sm:self-auto shrink-0">
                 <button
-                  key={f}
-                  onClick={() => setListFilter(f)}
-                  className={`shrink-0 px-3 py-1.5 rounded-xl font-semibold ${listFilter === f ? 'bg-[#0f294a] text-white' : 'bg-sky-50 text-slate-600'}`}
+                  type="button"
+                  onClick={() => setViewMode('tabel')}
+                  className={`px-3 py-1.5 rounded-md font-semibold inline-flex items-center gap-1.5 transition ${
+                    viewMode === 'tabel'
+                      ? 'bg-white text-[#0b2447] shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
                 >
-                  {f === 'ALL' ? `Semua (${baseList.length})` : f === 'WA' ? 'Program WA' : f === 'CQ' ? 'Program CQ' : f === 'HIBAH' ? 'Hibah' : f}
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>Tabel</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`px-3 py-1.5 rounded-md font-semibold inline-flex items-center gap-1.5 transition ${
+                    viewMode === 'list'
+                      ? 'bg-[#0d4a94] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span>List Akun Lengkap</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-              <div className="p-3 bg-sky-50 rounded-xl"><div className="text-[11px] text-slate-500">Pagu Awal</div><div className="font-bold text-[#0f294a] truncate">{formatRupiah(totAwal)}</div></div>
-              <div className="p-3 bg-sky-50 rounded-xl"><div className="text-[11px] text-slate-500">Total Revisi</div><div className="font-bold text-sky-700 truncate">{formatRupiah(totRev)}</div></div>
-              <div className="p-3 bg-sky-50 rounded-xl"><div className="text-[11px] text-slate-500">Pagu Akhir</div><div className="font-bold text-[#0f294a] truncate">{formatRupiah(totAkhir)}</div></div>
-              <div className="p-3 bg-emerald-50 rounded-xl">
+              <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-lg"><div className="text-[11px] text-slate-500">Pagu Awal</div><div className="font-bold text-[#0b2447] tabular-nums truncate">{formatRupiah(totAwal)}</div></div>
+              <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-lg"><div className="text-[11px] text-slate-500">Total Revisi</div><div className="font-bold text-[#0d4a94] tabular-nums truncate">{formatRupiah(totRev)}</div></div>
+              <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-lg"><div className="text-[11px] text-slate-500">Pagu Akhir</div><div className="font-bold text-[#0b2447] tabular-nums truncate">{formatRupiah(totAkhir)}</div></div>
+              <div className="p-3 bg-emerald-50/70 border border-emerald-200/70 rounded-lg">
                 <div className="text-[11px] text-slate-500">Sisa Anggaran</div>
-                <div className={`font-bold truncate ${totMeta.textCls}`}>{formatRupiah(totSisa)}</div>
+                <div className={`font-bold tabular-nums truncate ${totMeta.textCls}`}>{formatRupiah(totSisa)}</div>
                 <div className={`text-[10px] font-bold ${totMeta.textCls}`}>Sisa {totMeta.pctSisaText} lagi</div>
               </div>
             </div>
 
-            {/* Mobile Card List (md:hidden) */}
-            <div className="md:hidden space-y-2.5">
+            {viewMode === 'list' ? (
+              /* VERSI KEDUA: LIST AKUN LENGKAP */
+              <div className="space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-bold text-[#0b2447]">
+                      List Akun Lengkap ({filteredList.length} Akun • TA {activeYear})
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={groupListView}
+                        onChange={(e) => setGroupListView(e.target.checked)}
+                        className="rounded border-slate-300 text-[#0d4a94]"
+                      />
+                      <span>Kelompokkan per Program &amp; Jenis Belanja</span>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={exportListAkunCsv}
+                    className="px-3 py-1.5 bg-[#0e7457] hover:bg-[#0a5c45] text-white font-semibold rounded-md inline-flex items-center gap-1.5 transition text-[11px]"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Ekspor List (CSV)</span>
+                  </button>
+                </div>
+
+                {filteredList.length === 0 ? (
+                  <div className="py-10 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    Tidak ada akun anggaran yang sesuai filter.
+                  </div>
+                ) : groupListView ? (
+                  <div className="space-y-4">
+                    {groupedAccounts.map((grp) => {
+                      const grpMeta = getPaguSisaMeta(grp.totalPagu, grp.totalSisa, grp.totalReal);
+                      return (
+                        <div key={grp.key} className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                          {/* Group Header */}
+                          <div className="px-4 py-2.5 bg-slate-100/90 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  grp.program === 'CQ' ? 'bg-[#1d4ed8] text-white' : 'bg-[#0b2447] text-white'
+                                }`}
+                              >
+                                {grp.program === 'CQ' ? '076.01.CQ' : '076.01.WA'}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                  grp.sumber === 'HIBAH'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-white border border-slate-300 text-slate-700'
+                                }`}
+                              >
+                                {grp.sumber}
+                              </span>
+                              <span className="font-bold text-[#0b2447]">{grp.jenisBelanja}</span>
+                              <span className="text-[11px] text-slate-500">({grp.items.length} Akun)</span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
+                              <span className="text-slate-600">
+                                Pagu: <strong className="text-[#0b2447]">{formatRupiah(grp.totalPagu)}</strong>
+                              </span>
+                              <span className="text-slate-600">
+                                Sisa: <strong className={grpMeta.textCls}>{formatRupiah(grp.totalSisa)}</strong>
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Group List Rows */}
+                          <div className="divide-y divide-slate-100">
+                            {grp.items.map((d, idx) => {
+                              const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
+                              return (
+                                <div
+                                  key={d.id}
+                                  className="px-4 py-3 hover:bg-slate-50/80 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                                >
+                                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                                    <span className="w-6 text-[11px] font-mono text-slate-400 pt-0.5 shrink-0">
+                                      {String(idx + 1).padStart(2, '0')}.
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[#0b2447]">
+                                          {d.code}
+                                        </span>
+                                        <span className="font-semibold text-slate-800 leading-snug">
+                                          {d.description}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-slate-500">
+                                        <span>Klasifikasi: {d.classification || '-'}</span>
+                                        <span className="text-slate-300">•</span>
+                                        <span className="text-[#0d4a94]">Akun Jurnal: {d.akunJurnal}</span>
+                                        {d.revisi !== 0 && (
+                                          <>
+                                            <span className="text-slate-300">•</span>
+                                            <span className="text-amber-700 font-medium">
+                                              Revisi: {formatRupiah(d.revisi)}
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 lg:gap-5 pl-9 lg:pl-0 shrink-0">
+                                    <div className="grid grid-cols-3 gap-3 sm:gap-4 text-[11px] tabular-nums">
+                                      <div>
+                                        <div className="text-[10px] text-slate-400">Pagu Akhir</div>
+                                        <div className="font-bold text-[#0b2447] whitespace-nowrap">
+                                          {formatRupiah(d.paguAkhir)}
+                                        </div>
+                                      </div>
+                                      <div>
+                                        <div className="text-[10px] text-slate-400">Realisasi</div>
+                                        <div className="font-semibold text-emerald-700 whitespace-nowrap">
+                                          {formatRupiah(d.realization)}
+                                        </div>
+                                      </div>
+                                      <div>
+                                        <div className="text-[10px] text-slate-400">Sisa ({meta.pctSisaText})</div>
+                                        <div className={`font-bold whitespace-nowrap ${meta.textCls}`}>
+                                          {formatRupiah(d.remaining)}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                                      <div className="w-24 sm:w-20">
+                                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                          <div className={`${meta.barCls} h-1.5 rounded-full`} style={{ width: `${meta.barWidth}%` }} />
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-2.5 text-[11px] font-semibold whitespace-nowrap">
+                                        <button onClick={() => setDipaModal({ ...d })} className="text-[#0d4a94] hover:underline">
+                                          Edit
+                                        </button>
+                                        <button onClick={() => deleteDipa(d.id)} className="text-red-600 hover:underline">
+                                          Hapus
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  /* Flat Full Account List */
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white divide-y divide-slate-100">
+                    {filteredList.map((d, idx) => {
+                      const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
+                      return (
+                        <div
+                          key={d.id}
+                          className="px-4 py-3 hover:bg-slate-50/80 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <span className="w-6 text-[11px] font-mono text-slate-400 pt-0.5 shrink-0">
+                              {String(idx + 1).padStart(2, '0')}.
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[#0b2447]">
+                                  {d.code}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    d.kodeProgram === 'CQ' ? 'bg-blue-100 text-blue-800' : 'bg-[#0b2447] text-white'
+                                  }`}
+                                >
+                                  {d.kodeProgram}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                    d.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {d.sumberDana}
+                                </span>
+                                <span className="font-semibold text-slate-800">{d.description}</span>
+                              </div>
+                              <div className="mt-1 text-[11px] text-slate-500">
+                                {d.jenisBelanja} • <span className="text-[#0d4a94]">Jurnal: {d.akunJurnal}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-3 lg:gap-5 pl-9 lg:pl-0 shrink-0 tabular-nums">
+                            <div className="grid grid-cols-3 gap-3 text-[11px]">
+                              <div>
+                                <div className="text-[10px] text-slate-400">Pagu Akhir</div>
+                                <div className="font-bold text-[#0b2447] whitespace-nowrap">{formatRupiah(d.paguAkhir)}</div>
+                              </div>
+                              <div>
+                                <div className="text-[10px] text-slate-400">Realisasi</div>
+                                <div className="font-semibold text-emerald-700 whitespace-nowrap">{formatRupiah(d.realization)}</div>
+                              </div>
+                              <div>
+                                <div className="text-[10px] text-slate-400">Sisa ({meta.pctSisaText})</div>
+                                <div className={`font-bold whitespace-nowrap ${meta.textCls}`}>{formatRupiah(d.remaining)}</div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2.5 text-[11px] font-semibold whitespace-nowrap">
+                              <button onClick={() => setDipaModal({ ...d })} className="text-[#0d4a94] hover:underline">
+                                Edit
+                              </button>
+                              <button onClick={() => deleteDipa(d.id)} className="text-red-600 hover:underline">
+                                Hapus
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* Mobile Card List (md:hidden) */}
+                <div className="md:hidden space-y-2.5">
               {filteredList.length === 0 ? (
                 <div className="py-8 text-center text-slate-400">Tidak ada data anggaran.</div>
               ) : (
@@ -383,6 +693,8 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
                 </tbody>
               </table>
             </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
