@@ -39,10 +39,10 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
   }
 
   return (
-    <section className="page-section space-y-5">
+    <section className="page-section space-y-4">
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[#0f294a]">Manajemen Pengguna &amp; Keamanan</h2>
+          <h2 className="text-base sm:text-lg font-extrabold text-[#0b2447]">Manajemen Pengguna &amp; Keamanan</h2>
           <p className="text-xs text-slate-500">Pengaturan pengguna, matriks hak akses, riwayat login, dan audit trail aktivitas.</p>
         </div>
         <button
@@ -56,7 +56,7 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
 
       <div className="flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {([['daftar', 'Daftar Pengguna'], ['akses', 'Hak Akses'], ['login', 'Riwayat Login'], ['audit', 'Audit Aktivitas']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setSub(k)} className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === k ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-sky-50'}`}>
+          <button key={k} onClick={() => setSub(k)} className={`simkas-subtab-btn shrink-0 px-3 py-2 ${sub === k ? 'simkas-subtab-btn-active font-semibold text-white' : 'font-medium text-slate-600 hover:bg-slate-100'}`}>
             {l}
           </button>
         ))}
@@ -66,23 +66,23 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
         {sub === 'daftar' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-sky-50 text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">Nama</th><th className="py-2 px-3">Email</th><th className="py-2 px-3">Role</th><th className="py-2 px-3">Status</th><th className="py-2 px-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {appData.users.map((u) => (
-                <tr key={u.id} className="border-b border-slate-100">
-                  <td className="py-2.5 px-3 font-semibold text-[#0f294a]">{u.name}</td>
+                <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                  <td className="py-2.5 px-3 font-semibold text-[#0b2447]">{u.name}</td>
                   <td className="py-2.5 px-3">{u.email}</td>
                   <td className="py-2.5 px-3 font-semibold">{u.role}</td>
                   <td className="py-2.5 px-3">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${u.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${u.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : u.status === 'Menunggu OTP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
                       {u.status}
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right">
-                    <button onClick={() => setModalUser({ ...u, password: '' })} className="text-sky-600 hover:underline font-semibold">Edit / Hak Akses</button>
+                    <button onClick={() => setModalUser({ ...u, password: '' })} className="text-[#0d4a94] hover:underline font-semibold">Edit / Hak Akses</button>
                   </td>
                 </tr>
               ))}
@@ -93,14 +93,14 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
         {sub === 'akses' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
-              ['Administrator', 'Akses penuh: Master Data, DIPA, Transaksi, Verifikasi, Tutup Periode, dan Manajemen Pengguna.'],
-              ['Bendahara', 'Input transaksi, kelola siklus GU & SP2HL, verifikasi transaksi, pembukuan, dan laporan.'],
+              ['Administrator', 'Akses penuh: Master Data, DIPA, Belanja, Verifikasi, Tutup Periode, dan Manajemen Pengguna.'],
+              ['Bendahara', 'Input belanja APBN & Hibah, kelola siklus GU & SP2HL, verifikasi, pembukuan, dan laporan.'],
               ['Verifikator', 'Memverifikasi & mengoreksi transaksi keuangan, memantau laporan & audit log.'],
-              ['Operator', 'Input draft transaksi, upload dokumen bukti, melihat dashboard & laporan.'],
+              ['Operator', 'Input draft belanja, upload dokumen bukti, melihat dashboard & laporan.'],
               ['Pimpinan', 'Akses baca (read-only) untuk Dashboard, Monitoring Pagu, dan Laporan Keuangan.'],
             ].map(([role, desc]) => (
-              <div key={role} className="p-4 rounded-2xl border border-sky-100 bg-sky-50/40 space-y-1">
-                <div className="font-bold text-[#0f294a]">{role}</div>
+              <div key={role} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+                <div className="font-bold text-[#0b2447]">{role}</div>
                 <p className="text-slate-600">{desc}</p>
               </div>
             ))}
@@ -110,14 +110,14 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
         {sub === 'login' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-sky-50 text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">Waktu</th><th className="py-2 px-3">Email</th><th className="py-2 px-3">Nama</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Keterangan</th>
               </tr>
             </thead>
             <tbody>
               {appData.loginHistory.map((l, i) => (
-                <tr key={i} className="border-b border-slate-100">
-                  <td className="py-2 px-3 font-mono text-[11px]">{l.timestamp.replace('T', ' ').slice(0, 19)}</td>
+                <tr key={i} className="border-b border-slate-100 hover:bg-slate-50/80">
+                  <td className="py-2 px-3 font-mono text-[11px] tabular-nums">{l.timestamp.replace('T', ' ').slice(0, 19)}</td>
                   <td className="py-2 px-3">{l.email}</td>
                   <td className="py-2 px-3">{l.name}</td>
                   <td className="py-2 px-3 font-semibold">{l.status}</td>
@@ -131,14 +131,14 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
         {sub === 'audit' && (
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-sky-50 text-[#0f294a]">
+              <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                 <th className="py-2 px-3">Waktu</th><th className="py-2 px-3">Pengguna</th><th className="py-2 px-3">Modul</th><th className="py-2 px-3">Aktivitas</th><th className="py-2 px-3">Detail</th>
               </tr>
             </thead>
             <tbody>
               {appData.auditLogs.map((a, i) => (
-                <tr key={i} className="border-b border-slate-100">
-                  <td className="py-2 px-3 font-mono text-[11px]">{a.timestamp.replace('T', ' ').slice(0, 19)}</td>
+                <tr key={i} className="border-b border-slate-100 hover:bg-slate-50/80">
+                  <td className="py-2 px-3 font-mono text-[11px] tabular-nums">{a.timestamp.replace('T', ' ').slice(0, 19)}</td>
                   <td className="py-2 px-3">{a.userEmail}</td>
                   <td className="py-2 px-3 font-semibold">{a.modul}</td>
                   <td className="py-2 px-3">{a.aktivitas}</td>
@@ -151,25 +151,25 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
       </div>
 
       {modalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
-            <div className="bg-gradient-to-r from-[#0f294a] to-[#1e40af] text-white px-6 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="bg-[#0b2447] text-white px-5 py-3.5 flex items-center justify-between">
               <h3 className="font-bold text-sm">Formulir Pengguna &amp; Hak Akses</h3>
-              <button onClick={() => setModalUser(null)}><X className="w-5 h-5" /></button>
+              <button onClick={() => setModalUser(null)} className="p-1 rounded hover:bg-white/10"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={submitUser} className="p-6 space-y-3.5 text-xs">
+            <form onSubmit={submitUser} className="p-5 space-y-3.5 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
-                <input required value={modalUser.name || ''} onChange={(e) => setModalUser({ ...modalUser, name: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+                <input required value={modalUser.name || ''} onChange={(e) => setModalUser({ ...modalUser, name: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Email *</label>
-                <input type="email" required value={modalUser.email || ''} onChange={(e) => setModalUser({ ...modalUser, email: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+                <input type="email" required value={modalUser.email || ''} onChange={(e) => setModalUser({ ...modalUser, email: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Role</label>
-                  <select value={modalUser.role || 'Operator'} onChange={(e) => setModalUser({ ...modalUser, role: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-semibold">
+                  <select value={modalUser.role || 'Operator'} onChange={(e) => setModalUser({ ...modalUser, role: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-semibold">
                     <option value="Administrator">Administrator</option>
                     <option value="Bendahara">Bendahara</option>
                     <option value="Verifikator">Verifikator</option>
@@ -179,7 +179,7 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Status</label>
-                  <select value={modalUser.status || 'Aktif'} onChange={(e) => setModalUser({ ...modalUser, status: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg font-semibold">
+                  <select value={modalUser.status || 'Aktif'} onChange={(e) => setModalUser({ ...modalUser, status: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-semibold">
                     <option value="Aktif">Aktif</option>
                     <option value="Nonaktif">Nonaktif</option>
                   </select>
@@ -187,11 +187,11 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Kata Sandi {modalUser.id ? '(Kosongkan jika tidak diubah)' : '*'}</label>
-                <input type="password" required={!modalUser.id} value={modalUser.password || ''} onChange={(e) => setModalUser({ ...modalUser, password: e.target.value })} className="w-full px-3 py-2 bg-sky-50/50 border rounded-lg" />
+                <input type="password" required={!modalUser.id} value={modalUser.password || ''} onChange={(e) => setModalUser({ ...modalUser, password: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
               </div>
               <div className="pt-3 border-t flex justify-end space-x-2">
-                <button type="button" onClick={() => setModalUser(null)} className="px-4 py-2 bg-slate-100 rounded-xl font-medium">Batal</button>
-                <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0f294a] text-white font-semibold rounded-xl">
+                <button type="button" onClick={() => setModalUser(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">Batal</button>
+                <button disabled={saving} type="submit" className="px-5 py-2 bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg transition">
                   {saving ? 'Menyimpan...' : 'Simpan Pengguna'}
                 </button>
               </div>

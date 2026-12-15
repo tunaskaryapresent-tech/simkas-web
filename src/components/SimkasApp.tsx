@@ -160,6 +160,32 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
 
   const yearOptions = appData?.years.length ? appData.years.map((y) => y.tahun) : ['2027'];
 
+  const warn80Count = appData
+    ? appData.dipa.filter(
+        (d) => String(d.tahun) === String(activeYear) && d.paguAkhir > 0 && (d.realization / d.paguAkhir) * 100 >= 80
+      ).length
+    : 0;
+  const unassignedGuCount = appData
+    ? appData.transactions.filter(
+        (t) =>
+          String(t.tahun) === String(activeYear) &&
+          t.sumberDana === 'APBN' &&
+          t.mekanismeBayar === 'UP/GUP' &&
+          !t.noGu
+      ).length
+    : 0;
+  const pendingHibahCount = appData
+    ? appData.transactions.filter(
+        (t) => String(t.tahun) === String(activeYear) && t.sumberDana === 'HIBAH' && !t.noSphl
+      ).length
+    : 0;
+
+  const navBadges: Partial<Record<PageKey, { count: number; tone: 'amber' | 'sky' | 'emerald'; title: string }>> = {
+    ...(warn80Count > 0 ? { anggaran: { count: warn80Count, tone: 'amber', title: `${warn80Count} akun serapan >= 80%` } } : {}),
+    ...(unassignedGuCount > 0 ? { gu: { count: unassignedGuCount, tone: 'sky', title: `${unassignedGuCount} belanja APBN belum masuk GU` } } : {}),
+    ...(pendingHibahCount > 0 ? { hibah: { count: pendingHibahCount, tone: 'emerald', title: `${pendingHibahCount} belanja Hibah siap SP2HL` } } : {}),
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       {/* TOP HEADER */}
@@ -277,6 +303,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                 {grp.items.map((item) => {
                   const Icon = item.icon;
                   const active = page === item.key;
+                  const badge = navBadges[item.key];
                   return (
                     <button
                       key={item.key}
@@ -285,6 +312,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                         setMobileMenu(false);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
+                      title={badge?.title}
                       className={`simkas-nav-btn gap-3 px-3 py-2.5 font-medium ${
                         active
                           ? 'simkas-nav-btn-active text-white shadow-sm'
@@ -292,7 +320,20 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate flex-1">{item.label}</span>
+                      {badge && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums shrink-0 ${
+                            badge.tone === 'amber'
+                              ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35'
+                              : badge.tone === 'emerald'
+                              ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/35'
+                              : 'bg-sky-400/20 text-sky-200 border border-sky-400/35'
+                          }`}
+                        >
+                          {badge.count}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -411,6 +452,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
           {mobileBottomItems.map((item) => {
             const Icon = item.icon;
             const active = page === item.key;
+            const badge = navBadges[item.key];
             return (
               <button
                 key={item.key}
@@ -422,8 +464,19 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                   active ? 'text-[#0d4a94] font-bold' : 'text-slate-500 font-medium'
                 }`}
               >
-                <span className={`p-1 rounded-md transition ${active ? 'bg-blue-50 text-[#0d4a94]' : ''}`}>
+                <span className={`relative p-1 rounded-md transition ${active ? 'bg-blue-50 text-[#0d4a94]' : ''}`}>
                   <Icon className="w-4 h-4" />
+                  {badge && (
+                    <span
+                      className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ${
+                        badge.tone === 'amber'
+                          ? 'bg-amber-500'
+                          : badge.tone === 'emerald'
+                          ? 'bg-emerald-500'
+                          : 'bg-sky-500'
+                      }`}
+                    />
+                  )}
                 </span>
                 <span className="text-[10px] leading-none">{item.label}</span>
               </button>

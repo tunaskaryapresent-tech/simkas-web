@@ -154,10 +154,10 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
   ] as const;
 
   return (
-    <section className="page-section space-y-5">
+    <section className="page-section space-y-4">
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[#0f294a]">Master Data Aplikasi</h2>
+          <h2 className="text-base sm:text-lg font-extrabold text-[#0b2447]">Master Data Aplikasi</h2>
           <p className="text-xs text-slate-500">
             Kelola identitas satker, tahun anggaran, sumber dana, kegiatan, rekening bank, penyedia, dan impor CSV.
           </p>
@@ -179,7 +179,7 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
             className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
               sub === k
                 ? 'simkas-subtab-btn-active font-semibold text-white'
-                : 'font-medium text-slate-600 hover:bg-sky-50'
+                : 'font-medium text-slate-600 hover:bg-slate-100'
             }`}
           >
             {label}
@@ -190,7 +190,7 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'satker' && (
           <form onSubmit={handleSaveSatker} className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
-            <h3 className="md:col-span-2 font-bold text-sm text-[#0f294a]">
+            <h3 className="md:col-span-2 font-bold text-sm text-[#0b2447]">
               Identitas Satuan Kerja, Tahun Anggaran &amp; Pejabat Penandatangan
             </h3>
             <div>
@@ -256,7 +256,7 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
 
         {sub === 'tahun' && (
           <div className="space-y-4">
-            <form onSubmit={handleSaveTahun} className="p-4 bg-sky-50/60 border border-sky-200 rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+            <form onSubmit={handleSaveTahun} className="p-4 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Tahun *</label>
                 <input value={tahunVal} onChange={(e) => setTahunVal(e.target.value)} required placeholder="2027" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold" />
@@ -271,20 +271,20 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Batas Sekali GU (Rp)</label>
-                <input type="number" min="0" value={tahunBatas} onChange={(e) => setTahunBatas(e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-[#0f294a]" />
+                <input type="number" min="0" value={tahunBatas} onChange={(e) => setTahunBatas(e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-[#0b2447] tabular-nums" />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Keterangan</label>
                 <input value={tahunKet} onChange={(e) => setTahunKet(e.target.value)} placeholder="Keterangan TA" className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg" />
               </div>
-              <button disabled={saving} type="submit" className="w-full bg-[#0f294a] hover:bg-sky-800 text-white font-semibold rounded-lg px-3 py-2">
+              <button disabled={saving} type="submit" className="w-full bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg px-3 py-2 transition">
                 {editTahunId ? 'Update Tahun' : 'Simpan Tahun'}
               </button>
             </form>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-sky-50 text-[#0f294a]">
+                  <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                     <th className="py-2 px-3">Tahun</th>
                     <th className="py-2 px-3">Status</th>
                     <th className="py-2 px-3">Batas Sekali GU</th>
@@ -294,14 +294,14 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
                 </thead>
                 <tbody>
                   {appData.years.map((y) => (
-                    <tr key={y.id} className="border-b border-slate-100 hover:bg-sky-50/40">
-                      <td className="py-2.5 px-3 font-bold text-[#0f294a]">{y.tahun}</td>
+                    <tr key={y.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                      <td className="py-2.5 px-3 font-bold text-[#0b2447] tabular-nums">{y.tahun}</td>
                       <td className="py-2.5 px-3">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${y.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${y.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
                           {y.status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 font-bold text-[#0f294a]">
+                      <td className="py-2.5 px-3 font-bold text-[#0b2447] tabular-nums">
                         {y.batasSekaliGu > 0 ? formatRupiah(y.batasSekaliGu) : 'Rp 0 (Belum Ditetapkan)'}
                       </td>
                       <td className="py-2.5 px-3">{y.keterangan}</td>
@@ -314,11 +314,11 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
                             setTahunBatas(String(y.batasSekaliGu));
                             setTahunKet(y.keterangan);
                           }}
-                          className="text-sky-600 hover:underline font-semibold"
+                          className="text-[#0d4a94] hover:underline font-semibold"
                         >
                           Edit
                         </button>
-                        <button onClick={() => handleDelete('tahun', y.id)} className="text-red-600 hover:underline">
+                        <button onClick={() => handleDelete('tahun', y.id)} className="text-rose-600 hover:underline">
                           Hapus
                         </button>
                       </td>
@@ -340,31 +340,31 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
               }}
               className="grid grid-cols-1 sm:grid-cols-5 gap-2"
             >
-              <input value={sdKode} onChange={(e) => setSdKode(e.target.value)} required placeholder="Kode (APBN/HIBAH)" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={sdNama} onChange={(e) => setSdNama(e.target.value)} required placeholder="Nama Sumber Dana" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <select value={sdTipe} onChange={(e) => setSdTipe(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg">
+              <input value={sdKode} onChange={(e) => setSdKode(e.target.value)} required placeholder="Kode (APBN/HIBAH)" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={sdNama} onChange={(e) => setSdNama(e.target.value)} required placeholder="Nama Sumber Dana" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <select value={sdTipe} onChange={(e) => setSdTipe(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg">
                 <option value="APBN">APBN</option>
                 <option value="HIBAH">HIBAH</option>
               </select>
-              <input value={sdKet} onChange={(e) => setSdKet(e.target.value)} placeholder="Keterangan" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+              <input value={sdKet} onChange={(e) => setSdKet(e.target.value)} placeholder="Keterangan" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <button type="submit" className="bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg px-3 py-2 transition">Tambah</button>
             </form>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-sky-50 text-[#0f294a]">
+                  <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                     <th className="py-2 px-3">Kode</th><th className="py-2 px-3">Nama</th><th className="py-2 px-3">Tipe</th><th className="py-2 px-3">Keterangan</th><th className="py-2 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {appData.fundingSources.map((s) => (
-                    <tr key={s.id} className="border-b border-slate-100">
-                      <td className="py-2.5 px-3 font-mono font-bold">{s.kode}</td>
+                    <tr key={s.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447]">{s.kode}</td>
                       <td className="py-2.5 px-3">{s.nama}</td>
                       <td className="py-2.5 px-3">{s.tipe}</td>
                       <td className="py-2.5 px-3">{s.keterangan}</td>
                       <td className="py-2.5 px-3 text-right">
-                        <button onClick={() => handleDelete('sumber', s.id)} className="text-red-600 hover:underline">Hapus</button>
+                        <button onClick={() => handleDelete('sumber', s.id)} className="text-rose-600 hover:underline">Hapus</button>
                       </td>
                     </tr>
                   ))}
@@ -384,31 +384,31 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
               }}
               className="grid grid-cols-1 sm:grid-cols-5 gap-2"
             >
-              <input value={kegKode} onChange={(e) => setKegKode(e.target.value)} required placeholder="Kode (3360.EBA)" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={kegNama} onChange={(e) => setKegNama(e.target.value)} required placeholder="Nama Kegiatan" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <select value={kegProg} onChange={(e) => setKegProg(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg">
+              <input value={kegKode} onChange={(e) => setKegKode(e.target.value)} required placeholder="Kode (3360.EBA)" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={kegNama} onChange={(e) => setKegNama(e.target.value)} required placeholder="Nama Kegiatan" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <select value={kegProg} onChange={(e) => setKegProg(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg">
                 <option value="WA - Program Dukungan Manajemen (076.01.WA)">WA - Dukungan Manajemen</option>
                 <option value="CQ - Program Penyelenggaraan Pemilu (076.01.CQ)">CQ - Penyelenggaraan Pemilu</option>
               </select>
-              <input value={kegTahun} onChange={(e) => setKegTahun(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+              <input value={kegTahun} onChange={(e) => setKegTahun(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <button type="submit" className="bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg px-3 py-2 transition">Tambah</button>
             </form>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-sky-50 text-[#0f294a]">
+                  <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                     <th className="py-2 px-3">Kode</th><th className="py-2 px-3">Nama Kegiatan</th><th className="py-2 px-3">Program</th><th className="py-2 px-3">Tahun</th><th className="py-2 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {appData.activities.map((k) => (
-                    <tr key={k.id} className="border-b border-slate-100">
-                      <td className="py-2.5 px-3 font-mono font-bold">{k.kode}</td>
+                    <tr key={k.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447]">{k.kode}</td>
                       <td className="py-2.5 px-3">{k.nama}</td>
                       <td className="py-2.5 px-3">{k.program}</td>
-                      <td className="py-2.5 px-3">{k.tahun}</td>
+                      <td className="py-2.5 px-3 tabular-nums">{k.tahun}</td>
                       <td className="py-2.5 px-3 text-right">
-                        <button onClick={() => handleDelete('kegiatan', k.id)} className="text-red-600 hover:underline">Hapus</button>
+                        <button onClick={() => handleDelete('kegiatan', k.id)} className="text-rose-600 hover:underline">Hapus</button>
                       </td>
                     </tr>
                   ))}
@@ -430,33 +430,33 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
               }}
               className="grid grid-cols-1 sm:grid-cols-6 gap-2"
             >
-              <input value={rekNo} onChange={(e) => setRekNo(e.target.value)} required placeholder="No. Rekening" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={rekBank} onChange={(e) => setRekBank(e.target.value)} required placeholder="Nama Bank" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={rekNama} onChange={(e) => setRekNama(e.target.value)} required placeholder="Nama Rekening" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <select value={rekSumber} onChange={(e) => setRekSumber(e.target.value)} className="px-3 py-2 bg-sky-50/50 border rounded-lg">
+              <input value={rekNo} onChange={(e) => setRekNo(e.target.value)} required placeholder="No. Rekening" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={rekBank} onChange={(e) => setRekBank(e.target.value)} required placeholder="Nama Bank" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={rekNama} onChange={(e) => setRekNama(e.target.value)} required placeholder="Nama Rekening" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <select value={rekSumber} onChange={(e) => setRekSumber(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg">
                 <option value="APBN">APBN</option>
                 <option value="HIBAH">HIBAH</option>
               </select>
-              <input type="number" value={rekSaldo} onChange={(e) => setRekSaldo(e.target.value)} placeholder="Saldo Awal" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+              <input type="number" value={rekSaldo} onChange={(e) => setRekSaldo(e.target.value)} placeholder="Saldo Awal" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg tabular-nums" />
+              <button type="submit" className="bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg px-3 py-2 transition">Tambah</button>
             </form>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-sky-50 text-[#0f294a]">
+                  <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                     <th className="py-2 px-3">No. Rekening</th><th className="py-2 px-3">Bank</th><th className="py-2 px-3">Nama Rekening</th><th className="py-2 px-3">Sumber</th><th className="py-2 px-3 text-right">Saldo Awal</th><th className="py-2 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {appData.accountsBank.map((r) => (
-                    <tr key={r.id} className="border-b border-slate-100">
-                      <td className="py-2.5 px-3 font-mono font-bold">{r.noRekening}</td>
+                    <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447]">{r.noRekening}</td>
                       <td className="py-2.5 px-3">{r.namaBank}</td>
                       <td className="py-2.5 px-3">{r.namaRekening}</td>
                       <td className="py-2.5 px-3 font-semibold">{r.sumberDana}</td>
-                      <td className="py-2.5 px-3 text-right font-bold">{formatRupiah(r.saldoAwal)}</td>
+                      <td className="py-2.5 px-3 text-right font-bold tabular-nums">{formatRupiah(r.saldoAwal)}</td>
                       <td className="py-2.5 px-3 text-right">
-                        <button onClick={() => handleDelete('rekening', r.id)} className="text-red-600 hover:underline">Hapus</button>
+                        <button onClick={() => handleDelete('rekening', r.id)} className="text-rose-600 hover:underline">Hapus</button>
                       </td>
                     </tr>
                   ))}
@@ -478,30 +478,30 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
               }}
               className="grid grid-cols-1 sm:grid-cols-6 gap-2"
             >
-              <input value={supKode} onChange={(e) => setSupKode(e.target.value)} required placeholder="Kode" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={supNama} onChange={(e) => setSupNama(e.target.value)} required placeholder="Nama Penyedia" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={supNpwp} onChange={(e) => setSupNpwp(e.target.value)} placeholder="NPWP" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={supAlamat} onChange={(e) => setSupAlamat(e.target.value)} placeholder="Alamat" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <input value={supKontak} onChange={(e) => setSupKontak(e.target.value)} placeholder="Kontak" className="px-3 py-2 bg-sky-50/50 border rounded-lg" />
-              <button type="submit" className="bg-[#0f294a] text-white font-semibold rounded-lg px-3 py-2">Tambah</button>
+              <input value={supKode} onChange={(e) => setSupKode(e.target.value)} required placeholder="Kode" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={supNama} onChange={(e) => setSupNama(e.target.value)} required placeholder="Nama Penyedia" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={supNpwp} onChange={(e) => setSupNpwp(e.target.value)} placeholder="NPWP" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={supAlamat} onChange={(e) => setSupAlamat(e.target.value)} placeholder="Alamat" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <input value={supKontak} onChange={(e) => setSupKontak(e.target.value)} placeholder="Kontak" className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+              <button type="submit" className="bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg px-3 py-2 transition">Tambah</button>
             </form>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="bg-sky-50 text-[#0f294a]">
+                  <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
                     <th className="py-2 px-3">Kode</th><th className="py-2 px-3">Nama Penyedia</th><th className="py-2 px-3">NPWP</th><th className="py-2 px-3">Alamat</th><th className="py-2 px-3">Kontak</th><th className="py-2 px-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {appData.suppliers.map((p) => (
-                    <tr key={p.id} className="border-b border-slate-100">
-                      <td className="py-2.5 px-3 font-mono font-bold">{p.kode}</td>
+                    <tr key={p.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447]">{p.kode}</td>
                       <td className="py-2.5 px-3">{p.nama}</td>
-                      <td className="py-2.5 px-3">{p.npwp}</td>
+                      <td className="py-2.5 px-3 font-mono">{p.npwp}</td>
                       <td className="py-2.5 px-3">{p.alamat}</td>
                       <td className="py-2.5 px-3">{p.kontak}</td>
                       <td className="py-2.5 px-3 text-right">
-                        <button onClick={() => handleDelete('penyedia', p.id)} className="text-red-600 hover:underline">Hapus</button>
+                        <button onClick={() => handleDelete('penyedia', p.id)} className="text-rose-600 hover:underline">Hapus</button>
                       </td>
                     </tr>
                   ))}
@@ -513,12 +513,12 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
 
         {sub === 'pmk' && (
           <div className="space-y-4">
-            <h3 className="font-bold text-sm text-[#0f294a]">
+            <h3 className="font-bold text-sm text-[#0b2447]">
               Referensi Bagan Akun Standar &amp; Peraturan Menteri Keuangan (PMK)
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/60 space-y-2">
-                <div className="font-bold text-[#0f294a]">1. Pemisahan Program Anggaran (WA &amp; CQ)</div>
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                <div className="font-bold text-[#0b2447]">1. Pemisahan Program Anggaran (WA &amp; CQ)</div>
                 <p>
                   <strong>076.01.WA (Dukungan Manajemen):</strong> Menampung belanja pegawai (51xxxx), operasional
                   perkantoran (521111, 521115), langganan daya/jasa (522111), pemeliharaan (523121), serta modal
@@ -530,8 +530,8 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
                   perjalanan dinas tahapan (524111/524113/524114).
                 </p>
               </div>
-              <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/60 space-y-2">
-                <div className="font-bold text-[#0f294a]">2. Mekanisme Pembayaran, Hibah &amp; Pajak (PMK)</div>
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                <div className="font-bold text-[#0b2447]">2. Mekanisme Pembayaran, Hibah &amp; Pajak (PMK)</div>
                 <p>
                   <strong>APBN (PMK 62/2023):</strong> UP/GUP (Ganti Uang Persediaan), TUP, dan LS (Langsung). Transaksi
                   LS/TUP tidak boleh masuk ke dalam pengajuan GUP.
@@ -552,16 +552,16 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
 
       {/* Modal Impor CSV */}
       {showCsv && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
-            <div className="bg-gradient-to-r from-[#0f294a] to-[#0d9488] text-white px-6 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="bg-[#0b2447] text-white px-5 py-3.5 flex items-center justify-between">
               <h3 className="font-bold text-sm">Impor Master Data via CSV / Excel</h3>
-              <button onClick={() => setShowCsv(false)}><X className="w-5 h-5" /></button>
+              <button onClick={() => setShowCsv(false)} className="p-1 rounded hover:bg-white/10"><X className="w-5 h-5" /></button>
             </div>
-            <div className="p-6 space-y-4 text-xs">
+            <div className="p-5 space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Target Master Data</label>
-                <select value={csvTarget} onChange={(e) => setCsvTarget(e.target.value)} className="w-full px-3 py-2 bg-sky-50 border border-slate-300 rounded-lg font-semibold">
+                <select value={csvTarget} onChange={(e) => setCsvTarget(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-semibold">
                   <option value="dipa">Kode Akun &amp; Pagu DIPA</option>
                   <option value="rekening">Rekening Bank</option>
                   <option value="kegiatan">Master Kegiatan</option>
@@ -573,8 +573,8 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
                 <input type="file" accept=".csv" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} className="w-full text-xs" />
               </div>
               <div className="flex justify-end space-x-2 pt-3 border-t">
-                <button onClick={() => setShowCsv(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-medium">Batal</button>
-                <button disabled={saving} onClick={handleImportCsv} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl">
+                <button onClick={() => setShowCsv(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">Batal</button>
+                <button disabled={saving} onClick={handleImportCsv} className="px-4 py-2 bg-[#0e7457] hover:bg-[#0a5c45] text-white font-semibold rounded-lg">
                   {saving ? 'Mengimpor...' : 'Mulai Impor'}
                 </button>
               </div>

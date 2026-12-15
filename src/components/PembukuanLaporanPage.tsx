@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FileSpreadsheet, Printer } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, Printer, SlidersHorizontal } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import { downloadExcelWorkbook } from '@/lib/excel';
 import { PrintOfficialHeader, PrintSignatureBlock } from './PrintOfficial';
@@ -55,6 +55,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
   const [sumber, setSumber] = useState('all');
   const [program, setProgram] = useState('all');
   const [akun, setAkun] = useState('all');
+  const [showMobileFilter, setShowMobileFilter] = useState(false);
 
   const effectiveYear = mode === 'laporan' ? lapTahun : activeYear;
 
@@ -387,18 +388,39 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
   const years = appData.years.length ? appData.years.map((y) => y.tahun) : ['2027'];
   const uniqueAccounts = Array.from(new Map(appData.dipa.map((d) => [d.code, d])).values());
   const selectedMonthLabel = bulan === 'all' ? 'Semua Bulan' : MONTHS.find(([m]) => m === bulan)?.[1] || bulan;
+  const activeFilterCount = [
+    lapTahun !== activeYear,
+    bulan !== 'all',
+    sumber !== 'all',
+    program !== 'all',
+    akun !== 'all',
+  ].filter(Boolean).length;
 
   return (
     <section className="page-section space-y-4">
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm no-print">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-[#0b2447]">Laporan Keuangan</h2>
             <p className="text-xs text-slate-500">
               Filter laporan terpadu, ekspor Excel multi-sheet (.xlsx), dan cetak PDF resmi siap tanda tangan.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowMobileFilter((v) => !v)}
+              className="lg:hidden bg-slate-100 hover:bg-slate-200 text-[#0b2447] font-semibold py-2 px-3 rounded-lg text-xs inline-flex items-center gap-1.5 border border-slate-200 transition"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded bg-[#0b2447] text-white text-[10px] font-bold">
+                  {activeFilterCount}
+                </span>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMobileFilter ? 'rotate-180' : ''}`} />
+            </button>
             <button
               onClick={exportLaporanXlsx}
               className="bg-[#0e7457] hover:bg-[#0a5c45] text-white font-semibold py-2 px-3.5 rounded-lg text-xs inline-flex items-center gap-1.5 transition"
@@ -416,7 +438,11 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
           </div>
         </div>
 
-        <div className="mt-4 p-3.5 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end text-xs">
+        <div
+          className={`${
+            showMobileFilter ? 'grid' : 'hidden lg:grid'
+          } mt-3 lg:mt-4 p-3.5 bg-slate-50 rounded-lg border border-slate-200 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end text-xs`}
+        >
           <div>
             <label className="block font-semibold text-slate-600 mb-1">Tahun</label>
             <select
