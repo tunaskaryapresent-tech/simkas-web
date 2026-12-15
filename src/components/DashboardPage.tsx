@@ -419,7 +419,7 @@ export function DashboardPage({
               onClick={onGoToTransactions}
               className="text-xs px-3 py-1 rounded-md bg-slate-100 text-[#0d4a94] hover:bg-slate-200 font-semibold transition"
             >
-              Lihat Semua
+              Lihat BKU
             </button>
           </div>
           <div className="space-y-2 max-h-64 overflow-y-auto">

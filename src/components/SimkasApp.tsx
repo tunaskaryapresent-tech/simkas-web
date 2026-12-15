@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
   BookOpen,
   Building2,
   Calendar,
@@ -26,7 +25,6 @@ import { AuthOverlay } from './AuthOverlay';
 import { DashboardPage } from './DashboardPage';
 import { MasterDataPage } from './MasterDataPage';
 import { AnggaranPage } from './AnggaranPage';
-import { TransaksiPage } from './TransaksiPage';
 import { GuPage } from './GuPage';
 import { HibahPage } from './HibahPage';
 import { RekeningPage } from './RekeningPage';
@@ -38,7 +36,6 @@ type PageKey =
   | 'dashboard'
   | 'master'
   | 'anggaran'
-  | 'transaksi'
   | 'gu'
   | 'hibah'
   | 'rekening'
@@ -52,7 +49,6 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   const [mobileMenu, setMobileMenu] = useState(false);
   const [activeYear, setActiveYear] = useState('2027');
   const [period, setPeriod] = useState('all');
-  const [autoOpenTxSumber, setAutoOpenTxSumber] = useState<'APBN' | 'HIBAH' | null>(null);
   const [loading, setLoading] = useState(false);
   const [appData, setAppData] = useState<AppDataPayload | null>(null);
   const [stats, setStats] = useState<DashboardStatsPayload | null>(null);
@@ -125,7 +121,6 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
       title: 'Anggaran & Kas',
       items: [
         { key: 'anggaran', label: 'Manajemen Anggaran', icon: PieChart },
-        { key: 'transaksi', label: 'Transaksi Kas', icon: ArrowLeftRight },
         { key: 'gu', label: 'Ganti Uang Persediaan', icon: Layers },
         { key: 'hibah', label: 'Penggunaan Dana Hibah', icon: HeartHandshake },
         { key: 'rekening', label: 'Manajemen Rekening', icon: Building2 },
@@ -147,8 +142,8 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   const mobileBottomItems: { key: PageKey; label: string; icon: typeof LayoutDashboard }[] = [
     { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { key: 'anggaran', label: 'Anggaran', icon: PieChart },
-    { key: 'transaksi', label: 'Transaksi', icon: ArrowLeftRight },
     { key: 'gu', label: 'GUP', icon: Layers },
+    { key: 'hibah', label: 'Hibah', icon: HeartHandshake },
   ];
 
   if (!user) {
@@ -361,7 +356,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                   period={period}
                   onPeriodChange={setPeriod}
                   onRefresh={() => loadData(activeYear, period)}
-                  onGoToTransactions={() => setPage('transaksi')}
+                  onGoToTransactions={() => setPage('pembukuan')}
                 />
               )}
               {page === 'master' && (
@@ -370,39 +365,22 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
               {page === 'anggaran' && (
                 <AnggaranPage appData={appData} activeYear={activeYear} onRefresh={() => loadData()} showBanner={showBanner} />
               )}
-              {page === 'transaksi' && (
-                <TransaksiPage
+              {page === 'gu' && (
+                <GuPage
                   appData={appData}
                   activeYear={activeYear}
                   user={user}
                   onRefresh={() => loadData()}
                   showBanner={showBanner}
-                  autoOpenSumber={autoOpenTxSumber}
-                  onConsumeAutoOpen={() => setAutoOpenTxSumber(null)}
-                />
-              )}
-              {page === 'gu' && (
-                <GuPage
-                  appData={appData}
-                  activeYear={activeYear}
-                  onRefresh={() => loadData()}
-                  showBanner={showBanner}
-                  onQuickInputApbn={() => {
-                    setAutoOpenTxSumber('APBN');
-                    setPage('transaksi');
-                  }}
                 />
               )}
               {page === 'hibah' && (
                 <HibahPage
                   appData={appData}
                   activeYear={activeYear}
+                  user={user}
                   onRefresh={() => loadData()}
                   showBanner={showBanner}
-                  onQuickInputHibah={() => {
-                    setAutoOpenTxSumber('HIBAH');
-                    setPage('transaksi');
-                  }}
                 />
               )}
               {page === 'rekening' && (
