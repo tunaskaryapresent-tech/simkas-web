@@ -16,6 +16,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
   const [sub, setSub] = useState<'daftar' | 'monitoring'>('daftar');
   const [viewMode, setViewMode] = useState<'tabel' | 'list'>('tabel');
   const [groupListView, setGroupListView] = useState(true);
+  const [onlyShifted, setOnlyShifted] = useState(false);
   const [search, setSearch] = useState('');
   const [listFilter, setListFilter] = useState<'ALL' | 'APBN' | 'HIBAH' | 'WA' | 'CQ'>('ALL');
   const [saving, setSaving] = useState(false);
@@ -62,12 +63,26 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
   const totSisa = filteredList.reduce((a, b) => a + b.remaining, 0);
   const totMeta = getPaguSisaMeta(totAkhir, totSisa, totReal);
 
+  const shiftedCount = filteredList.filter((d) => d.revisi !== 0).length;
+  const excelList = onlyShifted ? filteredList.filter((d) => d.revisi !== 0) : filteredList;
+
   const groupedAccounts = (() => {
     const map = new Map<
       string,
-      { key: string; program: string; sumber: string; jenisBelanja: string; items: DipaItem[]; totalPagu: number; totalReal: number; totalSisa: number }
+      {
+        key: string;
+        program: string;
+        sumber: string;
+        jenisBelanja: string;
+        items: DipaItem[];
+        totalAwal: number;
+        totalRevisi: number;
+        totalPagu: number;
+        totalReal: number;
+        totalSisa: number;
+      }
     >();
-    for (const d of filteredList) {
+    for (const d of excelList) {
       const key = `${d.kodeProgram}__${d.sumberDana}__${d.jenisBelanja || 'Lainnya'}`;
       let grp = map.get(key);
       if (!grp) {
@@ -77,6 +92,8 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
           sumber: d.sumberDana,
           jenisBelanja: d.jenisBelanja || 'Belanja Lainnya',
           items: [],
+          totalAwal: 0,
+          totalRevisi: 0,
           totalPagu: 0,
           totalReal: 0,
           totalSisa: 0,
@@ -84,12 +101,25 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
         map.set(key, grp);
       }
       grp.items.push(d);
+      grp.totalAwal += d.paguAwal;
+      grp.totalRevisi += d.revisi;
       grp.totalPagu += d.paguAkhir;
       grp.totalReal += d.realization;
       grp.totalSisa += d.remaining;
     }
     return Array.from(map.values());
   })();
+
+  function openQuickRevisi(d: DipaItem) {
+    setRevId(String(d.id));
+    setRevNilai(String(d.revisi));
+    setRevAlasan('');
+    setRevisiModal(true);
+  }
+
+  function formatCompactNum(val: number): string {
+    return Math.round(val || 0).toLocaleString('id-ID');
+  }
 
   function exportListAkunCsv() {
     downloadCsv(
@@ -347,227 +377,360 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
             </div>
 
             {viewMode === 'list' ? (
-              /* VERSI KEDUA: LIST AKUN LENGKAP */
-              <div className="space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div className="flex flex-wrap items-center gap-3">
+              /* VERSI KEDUA: LIST AKUN LENGKAP BERGAYA KOTAK EXCEL PADAT */
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px]">
                     <span className="font-bold text-[#0b2447]">
-                      List Akun Lengkap ({filteredList.length} Akun • TA {activeYear})
+                      Sheet Akun Lengkap ({excelList.length}/{filteredList.length} Akun • TA {activeYear})
                     </span>
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={groupListView}
                         onChange={(e) => setGroupListView(e.target.checked)}
                         className="rounded border-slate-300 text-[#0d4a94]"
                       />
-                      <span>Kelompokkan per Program &amp; Jenis Belanja</span>
+                      <span>Subtotal per Kelompok</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-amber-800 font-semibold cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={onlyShifted}
+                        onChange={(e) => setOnlyShifted(e.target.checked)}
+                        className="rounded border-amber-400 text-amber-600"
+                      />
+                      <span>Hanya Akun Digeser ({shiftedCount})</span>
                     </label>
                   </div>
-                  <button
-                    type="button"
-                    onClick={exportListAkunCsv}
-                    className="px-3 py-1.5 bg-[#0e7457] hover:bg-[#0a5c45] text-white font-semibold rounded-md inline-flex items-center gap-1.5 transition text-[11px]"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    <span>Ekspor List (CSV)</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="hidden sm:inline text-[10px] text-slate-500">
+                      Satuan: Rupiah (Rp)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={exportListAkunCsv}
+                      className="px-2.5 py-1 bg-[#0e7457] hover:bg-[#0a5c45] text-white font-semibold rounded inline-flex items-center gap-1 transition text-[11px]"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span>Ekspor Excel (CSV)</span>
+                    </button>
+                  </div>
                 </div>
 
-                {filteredList.length === 0 ? (
-                  <div className="py-10 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                    Tidak ada akun anggaran yang sesuai filter.
-                  </div>
-                ) : groupListView ? (
-                  <div className="space-y-4">
-                    {groupedAccounts.map((grp) => {
-                      const grpMeta = getPaguSisaMeta(grp.totalPagu, grp.totalSisa, grp.totalReal);
-                      return (
-                        <div key={grp.key} className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                          {/* Group Header */}
-                          <div className="px-4 py-2.5 bg-slate-100/90 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  grp.program === 'CQ' ? 'bg-[#1d4ed8] text-white' : 'bg-[#0b2447] text-white'
-                                }`}
-                              >
-                                {grp.program === 'CQ' ? '076.01.CQ' : '076.01.WA'}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                                  grp.sumber === 'HIBAH'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-white border border-slate-300 text-slate-700'
-                                }`}
-                              >
-                                {grp.sumber}
-                              </span>
-                              <span className="font-bold text-[#0b2447]">{grp.jenisBelanja}</span>
-                              <span className="text-[11px] text-slate-500">({grp.items.length} Akun)</span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
-                              <span className="text-slate-600">
-                                Pagu: <strong className="text-[#0b2447]">{formatRupiah(grp.totalPagu)}</strong>
-                              </span>
-                              <span className="text-slate-600">
-                                Sisa: <strong className={grpMeta.textCls}>{formatRupiah(grp.totalSisa)}</strong>
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Group List Rows */}
-                          <div className="divide-y divide-slate-100">
-                            {grp.items.map((d, idx) => {
-                              const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
-                              return (
-                                <div
-                                  key={d.id}
-                                  className="px-4 py-3 hover:bg-slate-50/80 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                                >
-                                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                                    <span className="w-6 text-[11px] font-mono text-slate-400 pt-0.5 shrink-0">
-                                      {String(idx + 1).padStart(2, '0')}.
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[#0b2447]">
-                                          {d.code}
-                                        </span>
-                                        <span className="font-semibold text-slate-800 leading-snug">
-                                          {d.description}
-                                        </span>
-                                      </div>
-                                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-slate-500">
-                                        <span>Klasifikasi: {d.classification || '-'}</span>
-                                        <span className="text-slate-300">•</span>
-                                        <span className="text-[#0d4a94]">Akun Jurnal: {d.akunJurnal}</span>
-                                        {d.revisi !== 0 && (
-                                          <>
-                                            <span className="text-slate-300">•</span>
-                                            <span className="text-amber-700 font-medium">
-                                              Revisi: {formatRupiah(d.revisi)}
-                                            </span>
-                                          </>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 lg:gap-5 pl-9 lg:pl-0 shrink-0">
-                                    <div className="grid grid-cols-3 gap-3 sm:gap-4 text-[11px] tabular-nums">
-                                      <div>
-                                        <div className="text-[10px] text-slate-400">Pagu Akhir</div>
-                                        <div className="font-bold text-[#0b2447] whitespace-nowrap">
-                                          {formatRupiah(d.paguAkhir)}
-                                        </div>
-                                      </div>
-                                      <div>
-                                        <div className="text-[10px] text-slate-400">Realisasi</div>
-                                        <div className="font-semibold text-emerald-700 whitespace-nowrap">
-                                          {formatRupiah(d.realization)}
-                                        </div>
-                                      </div>
-                                      <div>
-                                        <div className="text-[10px] text-slate-400">Sisa ({meta.pctSisaText})</div>
-                                        <div className={`font-bold whitespace-nowrap ${meta.textCls}`}>
-                                          {formatRupiah(d.remaining)}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                                      <div className="w-24 sm:w-20">
-                                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                          <div className={`${meta.barCls} h-1.5 rounded-full`} style={{ width: `${meta.barWidth}%` }} />
-                                        </div>
-                                      </div>
-                                      <div className="flex items-center gap-2.5 text-[11px] font-semibold whitespace-nowrap">
-                                        <button onClick={() => setDipaModal({ ...d })} className="text-[#0d4a94] hover:underline">
-                                          Edit
-                                        </button>
-                                        <button onClick={() => deleteDipa(d.id)} className="text-red-600 hover:underline">
-                                          Hapus
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
+                {excelList.length === 0 ? (
+                  <div className="py-8 text-center text-slate-400 border border-dashed border-slate-300 rounded-lg">
+                    {onlyShifted
+                      ? 'Belum ada akun yang mengalami pergeseran / revisi anggaran pada filter ini.'
+                      : 'Tidak ada akun anggaran yang sesuai filter.'}
                   </div>
                 ) : (
-                  /* Flat Full Account List */
-                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white divide-y divide-slate-100">
-                    {filteredList.map((d, idx) => {
-                      const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
-                      return (
-                        <div
-                          key={d.id}
-                          className="px-4 py-3 hover:bg-slate-50/80 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                        >
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
-                            <span className="w-6 text-[11px] font-mono text-slate-400 pt-0.5 shrink-0">
-                              {String(idx + 1).padStart(2, '0')}.
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[#0b2447]">
-                                  {d.code}
-                                </span>
-                                <span
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                    d.kodeProgram === 'CQ' ? 'bg-blue-100 text-blue-800' : 'bg-[#0b2447] text-white'
-                                  }`}
-                                >
-                                  {d.kodeProgram}
-                                </span>
-                                <span
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                                    d.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
-                                  }`}
-                                >
-                                  {d.sumberDana}
-                                </span>
-                                <span className="font-semibold text-slate-800">{d.description}</span>
-                              </div>
-                              <div className="mt-1 text-[11px] text-slate-500">
-                                {d.jenisBelanja} • <span className="text-[#0d4a94]">Jurnal: {d.akunJurnal}</span>
-                              </div>
-                            </div>
-                          </div>
+                  <div className="border border-slate-300 rounded-lg overflow-hidden bg-white shadow-sm">
+                    <div className="overflow-x-auto max-h-[68vh] overflow-y-auto mobile-scroll-table">
+                      <table className="w-full border-collapse text-[11px] leading-tight tabular-nums">
+                        <thead className="sticky top-0 z-20">
+                          <tr className="!bg-[#0b2447] !text-white">
+                            <th className="border border-slate-600 px-1.5 py-2 text-center font-bold !text-white w-8">No</th>
+                            <th className="sticky left-0 z-30 bg-[#0b2447] border border-slate-600 px-2 py-2 text-left font-bold !text-white whitespace-nowrap">
+                              Kode Akun
+                            </th>
+                            <th className="border border-slate-600 px-1.5 py-2 text-center font-bold !text-white whitespace-nowrap">Prog</th>
+                            <th className="border border-slate-600 px-1.5 py-2 text-center font-bold !text-white whitespace-nowrap">Dana</th>
+                            <th className="border border-slate-600 px-2 py-2 text-left font-bold !text-white min-w-[180px] sm:min-w-[230px]">
+                              Uraian Akun
+                            </th>
+                            <th className="border border-slate-600 px-2 py-2 text-right font-bold !text-white whitespace-nowrap">
+                              Pagu Awal
+                            </th>
+                            <th className="border border-slate-600 px-2 py-2 text-right font-bold !text-amber-300 whitespace-nowrap">
+                              Geser / Revisi (+/-)
+                            </th>
+                            <th className="border border-slate-600 px-2 py-2 text-right font-bold !text-white whitespace-nowrap">
+                              Pagu Akhir
+                            </th>
+                            <th className="border border-slate-600 px-2 py-2 text-right font-bold !text-white whitespace-nowrap">
+                              Realisasi
+                            </th>
+                            <th className="border border-slate-600 px-2 py-2 text-right font-bold !text-white whitespace-nowrap">
+                              Sisa Pagu
+                            </th>
+                            <th className="border border-slate-600 px-1.5 py-2 text-right font-bold !text-white whitespace-nowrap">
+                              % Sisa
+                            </th>
+                            <th className="border border-slate-600 px-2 py-2 text-center font-bold !text-white whitespace-nowrap">
+                              Aksi
+                            </th>
+                          </tr>
+                        </thead>
 
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-3 lg:gap-5 pl-9 lg:pl-0 shrink-0 tabular-nums">
-                            <div className="grid grid-cols-3 gap-3 text-[11px]">
-                              <div>
-                                <div className="text-[10px] text-slate-400">Pagu Akhir</div>
-                                <div className="font-bold text-[#0b2447] whitespace-nowrap">{formatRupiah(d.paguAkhir)}</div>
-                              </div>
-                              <div>
-                                <div className="text-[10px] text-slate-400">Realisasi</div>
-                                <div className="font-semibold text-emerald-700 whitespace-nowrap">{formatRupiah(d.realization)}</div>
-                              </div>
-                              <div>
-                                <div className="text-[10px] text-slate-400">Sisa ({meta.pctSisaText})</div>
-                                <div className={`font-bold whitespace-nowrap ${meta.textCls}`}>{formatRupiah(d.remaining)}</div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2.5 text-[11px] font-semibold whitespace-nowrap">
-                              <button onClick={() => setDipaModal({ ...d })} className="text-[#0d4a94] hover:underline">
-                                Edit
-                              </button>
-                              <button onClick={() => deleteDipa(d.id)} className="text-red-600 hover:underline">
-                                Hapus
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
+                        <tbody>
+                          {groupListView
+                            ? groupedAccounts.flatMap((grp) => {
+                                const grpPctSisa =
+                                  grp.totalPagu > 0 ? ((grp.totalSisa / grp.totalPagu) * 100).toFixed(1) : '0.0';
+                                return [
+                                  <tr key={`${grp.key}-hdr`} className="bg-slate-200/85 font-bold text-[#0b2447]">
+                                    <td
+                                      colSpan={5}
+                                      className="border border-slate-300 px-2 py-1.5 text-left whitespace-nowrap"
+                                    >
+                                      <span className="inline-block px-1.5 py-0.5 rounded bg-[#0b2447] text-white text-[10px] mr-1.5">
+                                        {grp.program === 'CQ' ? '076.01.CQ' : '076.01.WA'}
+                                      </span>
+                                      <span className="inline-block px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] mr-1.5">
+                                        {grp.sumber}
+                                      </span>
+                                      <span>{grp.jenisBelanja}</span>
+                                      <span className="ml-1.5 font-normal text-slate-600">({grp.items.length} akun)</span>
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right whitespace-nowrap">
+                                      {formatCompactNum(grp.totalAwal)}
+                                    </td>
+                                    <td
+                                      className={`border border-slate-300 px-2 py-1.5 text-right whitespace-nowrap ${
+                                        grp.totalRevisi > 0
+                                          ? 'text-emerald-700'
+                                          : grp.totalRevisi < 0
+                                          ? 'text-rose-700'
+                                          : 'text-slate-500'
+                                      }`}
+                                    >
+                                      {grp.totalRevisi > 0
+                                        ? `+${formatCompactNum(grp.totalRevisi)}`
+                                        : grp.totalRevisi < 0
+                                        ? formatCompactNum(grp.totalRevisi)
+                                        : '0'}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right whitespace-nowrap">
+                                      {formatCompactNum(grp.totalPagu)}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right text-emerald-800 whitespace-nowrap">
+                                      {formatCompactNum(grp.totalReal)}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right whitespace-nowrap">
+                                      {formatCompactNum(grp.totalSisa)}
+                                    </td>
+                                    <td className="border border-slate-300 px-1.5 py-1.5 text-right whitespace-nowrap">
+                                      {grpPctSisa}%
+                                    </td>
+                                    <td className="border border-slate-300 px-1.5 py-1.5 text-center text-[10px] text-slate-500">
+                                      Subtotal
+                                    </td>
+                                  </tr>,
+                                  ...grp.items.map((d, idx) => {
+                                    const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
+                                    const shifted = d.revisi !== 0;
+                                    const rowBg = shifted
+                                      ? 'bg-amber-50/80 hover:bg-amber-100/70'
+                                      : idx % 2 === 1
+                                      ? 'bg-slate-50/60 hover:bg-sky-50/60'
+                                      : 'bg-white hover:bg-sky-50/60';
+                                    const stickyBg = shifted
+                                      ? 'bg-amber-50'
+                                      : idx % 2 === 1
+                                      ? 'bg-slate-50'
+                                      : 'bg-white';
+                                    return (
+                                      <tr key={d.id} className={rowBg}>
+                                        <td className="border border-slate-300 px-1.5 py-1.5 text-center text-slate-500">
+                                          {idx + 1}
+                                        </td>
+                                        <td
+                                          className={`sticky left-0 z-10 ${stickyBg} border border-slate-300 px-2 py-1.5 font-mono font-bold text-[#0b2447] whitespace-nowrap`}
+                                        >
+                                          {d.code}
+                                        </td>
+                                        <td className="border border-slate-300 px-1.5 py-1.5 text-center font-bold text-slate-700">
+                                          {d.kodeProgram}
+                                        </td>
+                                        <td className="border border-slate-300 px-1.5 py-1.5 text-center text-slate-600">
+                                          {d.sumberDana}
+                                        </td>
+                                        <td
+                                          title={`${d.description} | Jurnal: ${d.akunJurnal}`}
+                                          className="border border-slate-300 px-2 py-1.5 text-slate-800 max-w-[260px] truncate"
+                                        >
+                                          {d.description}
+                                        </td>
+                                        <td className="border border-slate-300 px-2 py-1.5 text-right text-slate-700 whitespace-nowrap">
+                                          {formatCompactNum(d.paguAwal)}
+                                        </td>
+                                        <td
+                                          className={`border border-slate-300 px-2 py-1.5 text-right font-bold whitespace-nowrap ${
+                                            d.revisi > 0
+                                              ? 'text-emerald-700 bg-emerald-50/60'
+                                              : d.revisi < 0
+                                              ? 'text-rose-700 bg-rose-50/60'
+                                              : 'text-slate-400 font-normal'
+                                          }`}
+                                        >
+                                          {d.revisi > 0
+                                            ? `+${formatCompactNum(d.revisi)}`
+                                            : d.revisi < 0
+                                            ? formatCompactNum(d.revisi)
+                                            : '-'}
+                                        </td>
+                                        <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-[#0b2447] whitespace-nowrap">
+                                          {formatCompactNum(d.paguAkhir)}
+                                        </td>
+                                        <td className="border border-slate-300 px-2 py-1.5 text-right text-emerald-700 whitespace-nowrap">
+                                          {formatCompactNum(d.realization)}
+                                        </td>
+                                        <td
+                                          className={`border border-slate-300 px-2 py-1.5 text-right font-bold whitespace-nowrap ${meta.textCls}`}
+                                        >
+                                          {formatCompactNum(d.remaining)}
+                                        </td>
+                                        <td
+                                          className={`border border-slate-300 px-1.5 py-1.5 text-right font-semibold whitespace-nowrap ${meta.textCls}`}
+                                        >
+                                          {meta.pctSisaText}
+                                        </td>
+                                        <td className="border border-slate-300 px-2 py-1.5 text-center whitespace-nowrap space-x-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => openQuickRevisi(d)}
+                                            className="text-amber-700 hover:underline font-bold"
+                                          >
+                                            Geser
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setDipaModal({ ...d })}
+                                            className="text-[#0d4a94] hover:underline font-semibold"
+                                          >
+                                            Edit
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  }),
+                                ];
+                              })
+                            : excelList.map((d, idx) => {
+                                const meta = getPaguSisaMeta(d.paguAkhir, d.remaining, d.realization);
+                                const shifted = d.revisi !== 0;
+                                const rowBg = shifted
+                                  ? 'bg-amber-50/80 hover:bg-amber-100/70'
+                                  : idx % 2 === 1
+                                  ? 'bg-slate-50/60 hover:bg-sky-50/60'
+                                  : 'bg-white hover:bg-sky-50/60';
+                                const stickyBg = shifted
+                                  ? 'bg-amber-50'
+                                  : idx % 2 === 1
+                                  ? 'bg-slate-50'
+                                  : 'bg-white';
+                                return (
+                                  <tr key={d.id} className={rowBg}>
+                                    <td className="border border-slate-300 px-1.5 py-1.5 text-center text-slate-500">
+                                      {idx + 1}
+                                    </td>
+                                    <td
+                                      className={`sticky left-0 z-10 ${stickyBg} border border-slate-300 px-2 py-1.5 font-mono font-bold text-[#0b2447] whitespace-nowrap`}
+                                    >
+                                      {d.code}
+                                    </td>
+                                    <td className="border border-slate-300 px-1.5 py-1.5 text-center font-bold text-slate-700">
+                                      {d.kodeProgram}
+                                    </td>
+                                    <td className="border border-slate-300 px-1.5 py-1.5 text-center text-slate-600">
+                                      {d.sumberDana}
+                                    </td>
+                                    <td
+                                      title={`${d.description} | Jurnal: ${d.akunJurnal}`}
+                                      className="border border-slate-300 px-2 py-1.5 text-slate-800 max-w-[260px] truncate"
+                                    >
+                                      {d.description}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right text-slate-700 whitespace-nowrap">
+                                      {formatCompactNum(d.paguAwal)}
+                                    </td>
+                                    <td
+                                      className={`border border-slate-300 px-2 py-1.5 text-right font-bold whitespace-nowrap ${
+                                        d.revisi > 0
+                                          ? 'text-emerald-700 bg-emerald-50/60'
+                                          : d.revisi < 0
+                                          ? 'text-rose-700 bg-rose-50/60'
+                                          : 'text-slate-400 font-normal'
+                                      }`}
+                                    >
+                                      {d.revisi > 0
+                                        ? `+${formatCompactNum(d.revisi)}`
+                                        : d.revisi < 0
+                                        ? formatCompactNum(d.revisi)
+                                        : '-'}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right font-bold text-[#0b2447] whitespace-nowrap">
+                                      {formatCompactNum(d.paguAkhir)}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-right text-emerald-700 whitespace-nowrap">
+                                      {formatCompactNum(d.realization)}
+                                    </td>
+                                    <td
+                                      className={`border border-slate-300 px-2 py-1.5 text-right font-bold whitespace-nowrap ${meta.textCls}`}
+                                    >
+                                      {formatCompactNum(d.remaining)}
+                                    </td>
+                                    <td
+                                      className={`border border-slate-300 px-1.5 py-1.5 text-right font-semibold whitespace-nowrap ${meta.textCls}`}
+                                    >
+                                      {meta.pctSisaText}
+                                    </td>
+                                    <td className="border border-slate-300 px-2 py-1.5 text-center whitespace-nowrap space-x-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => openQuickRevisi(d)}
+                                        className="text-amber-700 hover:underline font-bold"
+                                      >
+                                        Geser
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setDipaModal({ ...d })}
+                                        className="text-[#0d4a94] hover:underline font-semibold"
+                                      >
+                                        Edit
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                        </tbody>
+
+                        {/* Sticky Grand Total Excel Footer Row */}
+                        <tfoot className="sticky bottom-0 z-20">
+                          <tr className="bg-[#0b2447] text-white font-bold">
+                            <td colSpan={5} className="border border-slate-600 px-2 py-2 text-left">
+                              JUMLAH TOTAL ({excelList.length} Akun)
+                            </td>
+                            <td className="border border-slate-600 px-2 py-2 text-right whitespace-nowrap">
+                              {formatCompactNum(excelList.reduce((a, b) => a + b.paguAwal, 0))}
+                            </td>
+                            <td className="border border-slate-600 px-2 py-2 text-right text-amber-300 whitespace-nowrap">
+                              {(() => {
+                                const net = excelList.reduce((a, b) => a + b.revisi, 0);
+                                return net > 0 ? `+${formatCompactNum(net)}` : formatCompactNum(net);
+                              })()}
+                            </td>
+                            <td className="border border-slate-600 px-2 py-2 text-right whitespace-nowrap">
+                              {formatCompactNum(excelList.reduce((a, b) => a + b.paguAkhir, 0))}
+                            </td>
+                            <td className="border border-slate-600 px-2 py-2 text-right text-emerald-300 whitespace-nowrap">
+                              {formatCompactNum(excelList.reduce((a, b) => a + b.realization, 0))}
+                            </td>
+                            <td className="border border-slate-600 px-2 py-2 text-right whitespace-nowrap">
+                              {formatCompactNum(excelList.reduce((a, b) => a + b.remaining, 0))}
+                            </td>
+                            <td className="border border-slate-600 px-1.5 py-2 text-right whitespace-nowrap">
+                              {totMeta.pctSisaText}
+                            </td>
+                            <td className="border border-slate-600 px-2 py-2 text-center text-[10px] text-amber-200 whitespace-nowrap">
+                              {excelList.reduce((a, b) => a + b.revisi, 0) === 0 ? 'Seimbang' : 'Netto ≠ 0'}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
                   </div>
                 )}
               </div>
