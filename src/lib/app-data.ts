@@ -55,7 +55,7 @@ export async function getAppData(): Promise<AppDataPayload> {
   let overallMonthlyTarget = 150000000;
   let activeFiscalYear = '2027';
   let satkerName = process.env.NEXT_PUBLIC_SATKER_NAME || 'KPU Kabupaten Sukabumi';
-  let satkerCode = process.env.NEXT_PUBLIC_SATKER_CODE || '659021';
+  let satkerCode = process.env.NEXT_PUBLIC_SATKER_CODE || '657012';
   let satkerAddress = 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi';
   let satkerCity = 'Cibadak, Sukabumi';
   let kpaName = '';

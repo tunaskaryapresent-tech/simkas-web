@@ -191,7 +191,7 @@ export function AuthOverlay({ onSuccess }: Props) {
             <div className="flex items-center gap-2">
               <span className="text-lg font-extrabold tracking-wider text-white">SIMKAS</span>
               <span className="px-2 py-0.5 rounded bg-[#e5a11c]/20 border border-[#e5a11c]/40 text-[10px] font-bold text-[#f0b429] tracking-wide">
-                SATKER 659021
+                SATKER 657012
               </span>
             </div>
             <div className="text-xs text-slate-300 mt-0.5">
@@ -253,7 +253,7 @@ export function AuthOverlay({ onSuccess }: Props) {
           </div>
           <div className="leading-tight">
             <div className="text-base font-extrabold tracking-wider text-[#0b2447]">SIMKAS</div>
-            <div className="text-[11px] text-slate-500">KPU Kabupaten Sukabumi • Satker 659021</div>
+            <div className="text-[11px] text-slate-500">KPU Kabupaten Sukabumi • Satker 657012</div>
           </div>
         </div>
 

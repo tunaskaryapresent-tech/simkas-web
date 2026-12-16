@@ -2,7 +2,7 @@ export const DEFAULT_SETTINGS = [
   { key: 'overallMonthlyTarget', value: '150000000' },
   { key: 'activeFiscalYear', value: '2027' },
   { key: 'satkerName', value: process.env.NEXT_PUBLIC_SATKER_NAME || 'KPU Kabupaten Sukabumi' },
-  { key: 'satkerCode', value: process.env.NEXT_PUBLIC_SATKER_CODE || '659021' },
+  { key: 'satkerCode', value: process.env.NEXT_PUBLIC_SATKER_CODE || '657012' },
   { key: 'satkerAddress', value: 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi' },
   { key: 'closedPeriods', value: '[]' },
 ];

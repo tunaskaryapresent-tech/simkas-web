@@ -31,7 +31,7 @@ export function PrintOfficialHeader({
           {satker.name || 'KPU KABUPATEN SUKABUMI'}
         </div>
         <div className="text-[11px] text-slate-500">
-          {satker.address || 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi'} • Kode Satker: {satker.code || '659021'}
+          {satker.address || 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi'} • Kode Satker: {satker.code || '657012'}
         </div>
       </div>
       <div className="mt-3 pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">

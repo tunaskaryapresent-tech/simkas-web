@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import nodemailer from 'nodemailer';
 import { prisma } from '@/lib/prisma';
 import {
   clearSessionCookie,
@@ -14,11 +15,16 @@ function generateOtp6(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-async function trySendOtpEmail(toEmail: string, toName: string, otpCode: string, purpose: 'register' | 'reset') {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return { sent: false };
+async function trySendOtpEmail(
+  toEmail: string,
+  toName: string,
+  otpCode: string,
+  purpose: 'register' | 'reset'
+): Promise<{ configured: boolean; sent: boolean; error?: string }> {
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.replace(/\s+/g, '').trim();
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
 
-  const fromEmail = process.env.OTP_FROM_EMAIL || 'SIMKAS KPU Sukabumi <onboarding@resend.dev>';
   const subject =
     purpose === 'register'
       ? `Kode OTP Pendaftaran SIMKAS: ${otpCode}`
@@ -26,34 +32,79 @@ async function trySendOtpEmail(toEmail: string, toName: string, otpCode: string,
 
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;color:#0f172a">
-      <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;color:#0b2447;text-transform:uppercase">SIMKAS — KPU Kabupaten Sukabumi</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#0b2447;text-transform:uppercase">SIMKAS — KPU Kabupaten Sukabumi (Satker 657012)</div>
       <h2 style="margin:12px 0 8px;font-size:18px;color:#0b2447">${
         purpose === 'register' ? 'Verifikasi Pendaftaran Akun' : 'Atur Ulang Kata Sandi'
       }</h2>
       <p style="font-size:13px;color:#475569;line-height:1.6">Halo <strong>${toName || toEmail}</strong>, gunakan kode OTP berikut untuk melanjutkan verifikasi pada aplikasi SIMKAS:</p>
-      <div style="margin:18px 0;padding:14px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;text-align:center;font-size:26px;font-weight:800;letter-spacing:0.25em;color:#0b2447;font-family:monospace">${otpCode}</div>
+      <div style="margin:18px 0;padding:14px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;text-align:center;font-size:28px;font-weight:800;letter-spacing:0.28em;color:#0b2447;font-family:monospace">${otpCode}</div>
       <p style="font-size:12px;color:#64748b">Kode ini berlaku selama <strong>10 menit</strong>. Jangan bagikan kode OTP kepada siapapun.</p>
     </div>
   `;
 
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+  // 1. Prioritas utama: SMTP (Gmail App Password atau SMTP Instansi)
+  if (smtpUser && smtpPass) {
+    try {
+      const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+      const port = Number(process.env.SMTP_PORT || '465');
+      const secure = port === 465;
+      const fromEmail = process.env.OTP_FROM_EMAIL?.trim() || `SIMKAS KPU Sukabumi <${smtpUser}>`;
+
+      const transporter = nodemailer.createTransport({
+        host,
+        port,
+        secure,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+
+      await transporter.sendMail({
         from: fromEmail,
-        to: [toEmail],
+        to: toEmail,
         subject,
         html,
-      }),
-    });
-    return { sent: res.ok };
-  } catch {
-    return { sent: false };
+      });
+
+      return { configured: true, sent: true };
+    } catch (err) {
+      return {
+        configured: true,
+        sent: false,
+        error: err instanceof Error ? err.message : 'Gagal mengirim email via SMTP.',
+      };
+    }
   }
+
+  // 2. Alternatif: Resend API
+  if (resendApiKey) {
+    try {
+      const fromEmail = process.env.OTP_FROM_EMAIL?.trim() || 'SIMKAS KPU Sukabumi <onboarding@resend.dev>';
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [toEmail],
+          subject,
+          html,
+        }),
+      });
+      if (res.ok) return { configured: true, sent: true };
+      const errText = await res.text();
+      return { configured: true, sent: false, error: errText };
+    } catch (err) {
+      return {
+        configured: true,
+        sent: false,
+        error: err instanceof Error ? err.message : 'Gagal mengirim email via Resend.',
+      };
+    }
+  }
+
+  // 3. Belum dikonfigurasi -> mode simulasi internal
+  return { configured: false, sent: false };
 }
 
 export async function GET() {
@@ -118,6 +169,12 @@ export async function POST(req: NextRequest) {
       }
 
       const mail = await trySendOtpEmail(email, name, otpCode, 'register');
+      if (mail.configured && !mail.sent) {
+        return NextResponse.json({
+          ok: false,
+          message: `Gagal mengirim email OTP ke ${email}. Periksa konfigurasi SMTP/Resend di Vercel (${mail.error || 'Error'}).`,
+        });
+      }
       await appendAuditLog(email, name, 'Permintaan OTP Registrasi', 'Autentikasi', `OTP dikirim untuk pendaftaran ${email}`);
 
       return NextResponse.json({
@@ -126,8 +183,8 @@ export async function POST(req: NextRequest) {
         emailSent: mail.sent,
         otpPreview: mail.sent ? undefined : otpCode,
         message: mail.sent
-          ? `Kode OTP 6 digit telah dikirim ke email ${email}. Berlaku selama 10 menit.`
-          : `Kode OTP verifikasi pendaftaran Anda adalah ${otpCode} (Berlaku 10 menit). Masukkan kode di bawah untuk mengaktifkan akun.`,
+          ? `Kode OTP 6 digit telah dikirim ke kotak masuk email ${email} (cek juga folder Spam). Berlaku 10 menit.`
+          : `Mode simulasi (SMTP belum disetel): Kode OTP Anda ${otpCode} (Berlaku 10 menit).`,
       });
     }
 
@@ -153,13 +210,19 @@ export async function POST(req: NextRequest) {
       });
 
       const mail = await trySendOtpEmail(email, user.name, otpCode, 'register');
+      if (mail.configured && !mail.sent) {
+        return NextResponse.json({
+          ok: false,
+          message: `Gagal mengirim ulang email OTP ke ${email} (${mail.error || 'Error'}).`,
+        });
+      }
       return NextResponse.json({
         ok: true,
         emailSent: mail.sent,
         otpPreview: mail.sent ? undefined : otpCode,
         message: mail.sent
           ? `Kode OTP baru telah dikirim ulang ke ${email} (Berlaku 10 menit).`
-          : `Kode OTP baru Anda adalah ${otpCode} (Berlaku 10 menit).`,
+          : `Mode simulasi (SMTP belum disetel): Kode OTP baru Anda ${otpCode} (Berlaku 10 menit).`,
       });
     }
 
@@ -271,13 +334,19 @@ export async function POST(req: NextRequest) {
       });
 
       const mail = await trySendOtpEmail(email, user.name, otpCode, 'reset');
+      if (mail.configured && !mail.sent) {
+        return NextResponse.json({
+          ok: false,
+          message: `Gagal mengirim email OTP ke ${email} (${mail.error || 'Error'}).`,
+        });
+      }
       return NextResponse.json({
         ok: true,
         emailSent: mail.sent,
         otpPreview: mail.sent ? undefined : otpCode,
         message: mail.sent
           ? `Kode OTP atur ulang sandi telah dikirim ke ${email} (Berlaku 10 menit).`
-          : `Kode OTP atur ulang sandi Anda adalah ${otpCode} (Berlaku 10 menit).`,
+          : `Mode simulasi (SMTP belum disetel): Kode OTP Anda ${otpCode} (Berlaku 10 menit).`,
       });
     }
 
