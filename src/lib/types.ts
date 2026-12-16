@@ -16,6 +16,43 @@ export interface SatkerInfo {
   ppkNip?: string;
   bendaharaName?: string;
   bendaharaNip?: string;
+  dasarPemeriksaan?: string;
+  notifEmails?: string;
+  notifEnabled?: boolean;
+}
+
+export interface RegisterKasRecord {
+  tanggalPenutupan: string;
+  dasarPemeriksaan: string;
+  penerimaanBuku: number;
+  pengeluaranBukuOverride?: number | null;
+  uangDiterima: number;
+  uangDigunakan: number;
+  kertas100k: number;
+  kertas50k: number;
+  kertas20k: number;
+  kertas10k: number;
+  kertas5k: number;
+  kertas2k: number;
+  kertas1k: number;
+  logam1000: number;
+  logam500: number;
+  logam200: number;
+  logam100: number;
+  kasBank: number;
+  spby1No: string;
+  spby1Tgl: string;
+  spby1Val: number;
+  spby2No: string;
+  spby2Tgl: string;
+  spby2Val: number;
+  umk1No: string;
+  umk1Tgl: string;
+  umk1Val: number;
+  umk2No: string;
+  umk2Tgl: string;
+  umk2Val: number;
+  catatanPemeriksa: string;
 }
 
 export interface MasterTahunItem {
@@ -217,6 +254,7 @@ export interface AppDataPayload {
   auditLogs: AuditLogItem[];
   correctionHistory: KoreksiHistoryItem[];
   overallMonthlyTarget: number;
+  registerKasMap?: Record<string, RegisterKasRecord>;
 }
 
 export interface DashboardStatsPayload {

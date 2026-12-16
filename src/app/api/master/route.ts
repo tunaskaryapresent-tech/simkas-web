@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, inferJenisBelanja, inferProgramCode } from '@/lib/pmk';
+import { sendSimkasAlert } from '@/lib/mailer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,20 +17,69 @@ export async function POST(req: NextRequest) {
         satkerName: String(payload.satkerName || ''),
         satkerCode: String(payload.satkerCode || ''),
         satkerAddress: String(payload.satkerAddress || ''),
-        satkerCity: String(payload.satkerCity || 'Cibadak, Sukabumi'),
+        satkerCity: String(payload.satkerCity || 'Sukabumi'),
         kpaName: String(payload.kpaName || ''),
         kpaNip: String(payload.kpaNip || ''),
         ppkName: String(payload.ppkName || ''),
         ppkNip: String(payload.ppkNip || ''),
         bendaharaName: String(payload.bendaharaName || ''),
         bendaharaNip: String(payload.bendaharaNip || ''),
+        dasarPemeriksaan: String(payload.dasarPemeriksaan || 'Surat Keputusan Nomor 2 Tahun 2025'),
+        notifEmails: String(payload.notifEmails || '').trim(),
+        notifEnabled: payload.notifEnabled === false || payload.notifEnabled === 'false' ? 'false' : 'true',
         activeFiscalYear: String(payload.activeFiscalYear || '2027'),
       };
       for (const [key, value] of Object.entries(updates)) {
         await prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
       }
       await appendAuditLog(userEmail, userEmail, 'Update Identitas Satker', 'Master Data', `${updates.satkerName} (TA ${updates.activeFiscalYear})`);
-      return NextResponse.json({ ok: true, message: 'Identitas satker & tahun anggaran aktif berhasil disimpan!' });
+      return NextResponse.json({ ok: true, message: 'Identitas satker, pejabat & pengaturan notifikasi berhasil disimpan!' });
+    }
+
+    if (action === 'saveRegisterKas') {
+      const regKey = String(payload.regKey || '').trim();
+      const record = payload.record;
+      if (!regKey || !record) {
+        return NextResponse.json({ ok: false, message: 'Kunci dan data Register Kas wajib diisi.' });
+      }
+      await prisma.setting.upsert({
+        where: { key: `registerKas_${regKey}` },
+        update: { value: JSON.stringify(record) },
+        create: { key: `registerKas_${regKey}`, value: JSON.stringify(record) },
+      });
+      await appendAuditLog(userEmail, userEmail, 'Simpan Register Pemeriksaan Kas', 'Laporan Keuangan', regKey);
+      return NextResponse.json({ ok: true, message: `Data Pemeriksaan Kas (${regKey}) berhasil disimpan ke database!` });
+    }
+
+    if (action === 'testNotification') {
+      const customEmails = String(payload.notifEmails || '')
+        .split(/[,;\n]+/)
+        .map((e) => e.trim())
+        .filter((e) => e.includes('@'));
+      const resMail = await sendSimkasAlert({
+        badge: 'Tes Notifikasi SIMKAS',
+        badgeColor: '#0e7457',
+        title: 'Koneksi Email Notifikasi Otomatis Aktif',
+        subject: '[SIMKAS] Tes Notifikasi Email Otomatis — KPU Kabupaten Sukabumi',
+        rows: [
+          ['Satuan Kerja', 'KPU Kabupaten Sukabumi (657012)'],
+          ['Diuji Oleh', userEmail],
+          ['Pemicu Aktif', 'Serapan Akun ≥ 80%, Ajuan Verifikasi, Siklus GU ≥ 75%'],
+          ['Waktu Uji', new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })],
+        ],
+        footerNote:
+          'Notifikasi otomatis SIMKAS telah terhubung ke Gmail SMTP dan siap mengirim peringatan anggaran serta verifikasi secara real-time.',
+        overrideRecipients: customEmails.length > 0 ? customEmails : undefined,
+      });
+      if (resMail.sent) {
+        return NextResponse.json({ ok: true, message: 'Email tes notifikasi berhasil dikirim! Periksa kotak masuk Anda.' });
+      }
+      return NextResponse.json({
+        ok: false,
+        message: resMail.error
+          ? `Gagal mengirim email tes: ${resMail.error}`
+          : 'Email tujuan belum diisi atau SMTP belum dikonfigurasi di Vercel.',
+      });
     }
 
     if (action === 'saveTarget') {

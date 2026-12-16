@@ -10,6 +10,126 @@ import {
   inferProgramCode,
   recalculateGuAndSphlTotals,
 } from '@/lib/pmk';
+import { sendSimkasAlert } from '@/lib/mailer';
+
+async function triggerTransactionNotifications(params: {
+  tahun: string;
+  sumberDana: string;
+  kodeProgram: string;
+  accountCode: string;
+  bkuNo: string;
+  bkuDate: string;
+  description: string;
+  recipient: string;
+  amount: number;
+  noGu: string;
+  submitForVerification: boolean;
+  userEmail: string;
+}) {
+  try {
+    const tasks: Promise<unknown>[] = [];
+
+    // 1. Cek serapan akun >= 80% / >= 95% / > 100%
+    const [dipaRows, txSum] = await Promise.all([
+      prisma.dipa.findMany({
+        where: { code: params.accountCode, tahun: params.tahun, sumberDana: params.sumberDana, kodeProgram: params.kodeProgram },
+      }),
+      prisma.transaction.aggregate({
+        where: { accountCode: params.accountCode, tahun: params.tahun, sumberDana: params.sumberDana, kodeProgram: params.kodeProgram, jenisTransaksi: 'Kas Keluar' },
+        _sum: { amount: true },
+      }),
+    ]);
+
+    const totalPagu = dipaRows.reduce((s, d) => s + d.paguAkhir, 0);
+    const totalReal = txSum._sum.amount || 0;
+    if (totalPagu > 0) {
+      const pct = (totalReal / totalPagu) * 100;
+      if (pct >= 80) {
+        const sisa = totalPagu - totalReal;
+        const level = pct > 100 ? 'MELEBIHI PAGU' : pct >= 95 ? 'KRITIS ≥ 95%' : 'PERINGATAN ≥ 80%';
+        const badgeColor = pct > 100 || pct >= 95 ? '#b91c1c' : '#b45309';
+        tasks.push(
+          sendSimkasAlert({
+            badge: `Serapan Anggaran ${level}`,
+            badgeColor,
+            title: `Akun ${params.accountCode} Mencapai ${pct.toFixed(1)}% dari Pagu`,
+            subject: `[SIMKAS] Peringatan Serapan ${pct.toFixed(1)}% — Akun ${params.accountCode} (${params.sumberDana})`,
+            rows: [
+              ['Kode Akun & Program', `${params.accountCode} — ${dipaRows[0]?.description || ''} (${params.kodeProgram})`],
+              ['Sumber Dana / TA', `${params.sumberDana} • Tahun Anggaran ${params.tahun}`],
+              ['Pagu Akhir', formatServerRp(totalPagu)],
+              ['Realisasi Terkini', `${formatServerRp(totalReal)} (${pct.toFixed(1)}%)`],
+              ['Sisa Pagu', formatServerRp(sisa)],
+              ['Transaksi Terakhir', `${params.bkuNo} — ${params.description} (${formatServerRp(params.amount)})`],
+            ],
+            footerNote:
+              'Mohon lakukan pengendalian belanja atau pertimbangkan revisi/pergeseran POK seimbang melalui menu Manajemen Anggaran.',
+          })
+        );
+      }
+    }
+
+    // 2. Pengajuan Verifikasi Transaksi Baru
+    if (params.submitForVerification) {
+      tasks.push(
+        sendSimkasAlert({
+          badge: 'Menunggu Verifikasi',
+          badgeColor: '#0d4a94',
+          title: `Pengajuan Verifikasi Belanja ${params.sumberDana} (${params.bkuNo})`,
+          subject: `[SIMKAS] Menunggu Verifikasi: ${params.bkuNo} (${formatServerRp(params.amount)})`,
+          rows: [
+            ['No. BKU & Tanggal', `${params.bkuNo} • ${params.bkuDate}`],
+            ['Sumber Dana / Program', `${params.sumberDana} • ${params.kodeProgram}`],
+            ['Kode Akun', params.accountCode],
+            ['Uraian Belanja', params.description],
+            ['Penerima', params.recipient],
+            ['Nilai Belanja', formatServerRp(params.amount)],
+            ['Diajukan Oleh', params.userEmail],
+          ],
+          footerNote: 'Silakan buka aplikasi SIMKAS untuk meninjau kelengkapan bukti dan melakukan verifikasi.',
+        })
+      );
+    }
+
+    // 3. Pengingat Siklus GU >= 75% dari Batas Sekali GU
+    if (params.noGu && params.sumberDana === 'APBN') {
+      const batasGu = await getBatasSekaliGuForYear(params.tahun);
+      if (batasGu > 0) {
+        const guSum = await prisma.transaction.aggregate({
+          where: { tahun: params.tahun, noGu: params.noGu, jenisTransaksi: 'Kas Keluar' },
+          _sum: { amount: true },
+          _count: true,
+        });
+        const guTotal = guSum._sum.amount || 0;
+        const guPct = (guTotal / batasGu) * 100;
+        if (guPct >= 75) {
+          tasks.push(
+            sendSimkasAlert({
+              badge: 'Pengingat Siklus GUP ≥ 75%',
+              badgeColor: '#0e7457',
+              title: `${params.noGu} Mencapai ${guPct.toFixed(1)}% dari Batas Sekali GU`,
+              subject: `[SIMKAS] Pengingat Pengajuan ${params.noGu} (${guPct.toFixed(1)}%)`,
+              rows: [
+                ['Nomor Siklus GU', `${params.noGu} (TA ${params.tahun})`],
+                ['Akumulasi Nilai GU', `${formatServerRp(guTotal)} (${guSum._count} transaksi)`],
+                ['Batas Sekali GU', formatServerRp(batasGu)],
+                ['Persentase Terisi', `${guPct.toFixed(1)}%`],
+              ],
+              footerNote:
+                'Akumulasi GUP sudah mendekati batas maksimal. Segera ekspor bahan GU ke Excel (.xlsx) untuk pengajuan ke SAKTI.',
+            })
+          );
+        }
+      }
+    }
+
+    if (tasks.length > 0) {
+      await Promise.allSettled(tasks);
+    }
+  } catch {
+    // Jangan ganggu alur penyimpanan transaksi bila email gagal
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -274,6 +394,20 @@ export async function POST(req: NextRequest) {
       }
       await recalculateGuAndSphlTotals(noGu || oldTx.noGu, noSphl || oldTx.noSphl);
       await appendAuditLog(userEmail, userEmail, 'Koreksi Transaksi', 'Transaksi Kas', `${bkuNo} [${sumberDana}-${kodeProgram}] (${formatServerRp(amount)})`);
+      await triggerTransactionNotifications({
+        tahun,
+        sumberDana,
+        kodeProgram,
+        accountCode,
+        bkuNo,
+        bkuDate,
+        description,
+        recipient,
+        amount,
+        noGu,
+        submitForVerification,
+        userEmail,
+      });
       return NextResponse.json({ ok: true, message: 'Transaksi berhasil diperbarui dan riwayat koreksi tercatat!' });
     } else {
       await prisma.transaction.create({
@@ -308,6 +442,20 @@ export async function POST(req: NextRequest) {
       }
       await recalculateGuAndSphlTotals(noGu, noSphl);
       await appendAuditLog(userEmail, userEmail, 'Simpan Transaksi Baru', 'Transaksi Kas', `${bkuNo} - ${sumberDana}/${kodeProgram} - ${formatServerRp(amount)}`);
+      await triggerTransactionNotifications({
+        tahun,
+        sumberDana,
+        kodeProgram,
+        accountCode,
+        bkuNo,
+        bkuDate,
+        description,
+        recipient,
+        amount,
+        noGu,
+        submitForVerification,
+        userEmail,
+      });
       return NextResponse.json({
         ok: true,
         message: submitForVerification ? 'Transaksi disimpan dan diajukan untuk verifikasi!' : 'Transaksi kas berhasil disimpan!',

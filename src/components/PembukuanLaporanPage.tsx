@@ -5,12 +5,15 @@ import { ChevronDown, FileSpreadsheet, Printer, SlidersHorizontal } from 'lucide
 import { formatRupiah } from '@/lib/format';
 import { downloadExcelWorkbook } from '@/lib/excel';
 import { PrintOfficialHeader, PrintSignatureBlock } from './PrintOfficial';
+import { LaporanVerifikasiBuktiView, RegisterPemeriksaanKasView } from './OfficialReports';
 import type { AppDataPayload } from '@/lib/types';
 
 interface Props {
   mode: 'pembukuan' | 'laporan';
   appData: AppDataPayload;
   activeYear: string;
+  onRefresh?: () => void;
+  showBanner?: (type: 'success' | 'warning' | 'error', title: string, msg: string) => void;
 }
 
 const MONTHS = [
@@ -45,10 +48,10 @@ const LAP_TITLES: Record<'lra' | 'program' | 'sumber' | 'transaksi' | 'gu' | 'hi
   posisikas: 'LAPORAN POSISI KAS & REKENING BENDAHARA',
 };
 
-export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
+export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, showBanner }: Props) {
   const [bookSub, setBookSub] = useState<'bku' | 'pajak' | 'jurnal' | 'bukubesar'>('bku');
   const [lapSub, setLapSub] = useState<
-    'lra' | 'program' | 'sumber' | 'transaksi' | 'gu' | 'hibah' | 'posisikas'
+    'lra' | 'registerkas' | 'verifikasi' | 'program' | 'sumber' | 'transaksi' | 'gu' | 'hibah' | 'posisikas'
   >('lra');
   const [lapTahun, setLapTahun] = useState(activeYear);
   const [bulan, setBulan] = useState('all');
@@ -515,10 +518,12 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         </div>
       </div>
 
-      {/* 7 Sub-tabs */}
+      {/* 9 Sub-tabs termasuk Register Pemeriksaan Kas & Laporan Verifikasi Bukti */}
       <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {([
           ['lra', 'Realisasi Anggaran'],
+          ['registerkas', 'Register Pemeriksaan Kas'],
+          ['verifikasi', 'Laporan Verifikasi Bukti'],
           ['program', 'Per Program (WA vs CQ)'],
           ['sumber', 'Per Sumber Dana'],
           ['transaksi', 'Rincian Transaksi'],
@@ -540,7 +545,22 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
         ))}
       </div>
 
-      {/* Printable Official Document Area */}
+      {/* Dedicated Exact Official Templates (Register Kas & Laporan Verifikasi) */}
+      {lapSub === 'registerkas' && (
+        <RegisterPemeriksaanKasView
+          appData={appData}
+          activeYear={activeYear}
+          onRefresh={onRefresh}
+          showBanner={showBanner}
+        />
+      )}
+
+      {lapSub === 'verifikasi' && (
+        <LaporanVerifikasiBuktiView appData={appData} activeYear={activeYear} />
+      )}
+
+      {/* Printable Official Document Area (Standard Reports) */}
+      {lapSub !== 'registerkas' && lapSub !== 'verifikasi' && (
       <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto print:border-0 print:shadow-none print:p-0">
         <PrintOfficialHeader
           satker={appData.satker}
@@ -781,6 +801,7 @@ export function PembukuanLaporanPage({ mode, appData, activeYear }: Props) {
 
         <PrintSignatureBlock satker={appData.satker} showKpa={true} />
       </div>
+      )}
     </section>
   );
 }

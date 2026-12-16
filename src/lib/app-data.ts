@@ -1,7 +1,7 @@
 import { prisma } from './prisma';
 import { runSeed } from '../../prisma/seed';
 import { inferJenisBelanja, inferProgramCode } from './pmk';
-import type { AppDataPayload, DashboardStatsPayload } from './types';
+import type { AppDataPayload, DashboardStatsPayload, RegisterKasRecord } from './types';
 
 let initializedOnce = false;
 
@@ -57,14 +57,18 @@ export async function getAppData(): Promise<AppDataPayload> {
   let satkerName = process.env.NEXT_PUBLIC_SATKER_NAME || 'KPU Kabupaten Sukabumi';
   let satkerCode = process.env.NEXT_PUBLIC_SATKER_CODE || '657012';
   let satkerAddress = 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi';
-  let satkerCity = 'Cibadak, Sukabumi';
-  let kpaName = '';
-  let kpaNip = '';
-  let ppkName = '';
-  let ppkNip = '';
-  let bendaharaName = '';
-  let bendaharaNip = '';
+  let satkerCity = 'Sukabumi';
+  let kpaName = 'ARIS SETIAWAN, S.Kom., M.Si';
+  let kpaNip = '198308112010121007';
+  let ppkName = 'NANANG SETIADI, S.Sos.';
+  let ppkNip = '19740210 2002121005';
+  let bendaharaName = 'Eri Sopyan';
+  let bendaharaNip = '197407052014071003';
+  let dasarPemeriksaan = 'Surat Keputusan Nomor 2 Tahun 2025';
+  let notifEmails = '';
+  let notifEnabled = true;
   let closedPeriods: string[] = [];
+  const registerKasMap: Record<string, RegisterKasRecord> = {};
 
   for (const r of settingsRows) {
     if (r.key === 'overallMonthlyTarget') overallMonthlyTarget = parseFloat(r.value) || 150000000;
@@ -73,13 +77,22 @@ export async function getAppData(): Promise<AppDataPayload> {
     else if (r.key === 'satkerCode') satkerCode = r.value || satkerCode;
     else if (r.key === 'satkerAddress') satkerAddress = r.value || satkerAddress;
     else if (r.key === 'satkerCity') satkerCity = r.value || satkerCity;
-    else if (r.key === 'kpaName') kpaName = r.value || '';
-    else if (r.key === 'kpaNip') kpaNip = r.value || '';
-    else if (r.key === 'ppkName') ppkName = r.value || '';
-    else if (r.key === 'ppkNip') ppkNip = r.value || '';
-    else if (r.key === 'bendaharaName') bendaharaName = r.value || '';
-    else if (r.key === 'bendaharaNip') bendaharaNip = r.value || '';
-    else if (r.key === 'closedPeriods') {
+    else if (r.key === 'kpaName' && r.value) kpaName = r.value;
+    else if (r.key === 'kpaNip' && r.value) kpaNip = r.value;
+    else if (r.key === 'ppkName' && r.value) ppkName = r.value;
+    else if (r.key === 'ppkNip' && r.value) ppkNip = r.value;
+    else if (r.key === 'bendaharaName' && r.value) bendaharaName = r.value;
+    else if (r.key === 'bendaharaNip' && r.value) bendaharaNip = r.value;
+    else if (r.key === 'dasarPemeriksaan' && r.value) dasarPemeriksaan = r.value;
+    else if (r.key === 'notifEmails') notifEmails = r.value || '';
+    else if (r.key === 'notifEnabled') notifEnabled = r.value !== 'false';
+    else if (r.key.startsWith('registerKas_')) {
+      try {
+        registerKasMap[r.key.replace('registerKas_', '')] = JSON.parse(r.value);
+      } catch {
+        // ignore invalid json
+      }
+    } else if (r.key === 'closedPeriods') {
       try {
         closedPeriods = JSON.parse(r.value || '[]');
       } catch {
@@ -253,6 +266,9 @@ export async function getAppData(): Promise<AppDataPayload> {
       ppkNip,
       bendaharaName,
       bendaharaNip,
+      dasarPemeriksaan,
+      notifEmails,
+      notifEnabled,
     },
     activeYear: activeFiscalYear,
     closedPeriods,
@@ -311,6 +327,7 @@ export async function getAppData(): Promise<AppDataPayload> {
       userEmail: k.userEmail,
     })),
     overallMonthlyTarget,
+    registerKasMap,
   };
 }
 

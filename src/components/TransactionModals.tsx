@@ -95,7 +95,7 @@ export function TransactionFormModal({
       setKodeKegiatan(firstDipa?.kodeKegiatan || '');
       setNoGu('');
       setMekanismeBayar(sumberDana === 'HIBAH' ? 'Hibah Langsung (SP2HL)' : 'UP/GUP');
-      setProofType(sumberDana === 'HIBAH' ? 'SP2HL / MPHL-BJS' : 'Kwitansi & Nota');
+      setProofType(sumberDana === 'HIBAH' ? 'Kwitansi, SPBy, dan kwitansi belanja' : 'Kwitansi, SPBy, dan kwitansi belanja');
       setDescription('');
       setRecipient('');
       setAmount('');
@@ -457,6 +457,7 @@ export function TransactionFormModal({
                 onChange={(e) => setProofType(e.target.value)}
                 className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg"
               >
+                <option value="Kwitansi, SPBy, dan kwitansi belanja">Kwitansi, SPBy, dan kwitansi belanja</option>
                 <option value="Kwitansi & Nota">Kwitansi &amp; Nota</option>
                 <option value="Nota / Bon">Nota / Bon</option>
                 <option value="Faktur Pajak">Faktur Pajak</option>

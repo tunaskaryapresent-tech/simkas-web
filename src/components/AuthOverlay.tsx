@@ -60,6 +60,7 @@ export function AuthOverlay({ onSuccess }: Props) {
   const [password, setPassword] = useState('');
   const [fiscalYear, setFiscalYear] = useState('2027');
   const [name, setName] = useState('');
+  const [role, setRole] = useState('Operator');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
@@ -99,7 +100,7 @@ export function AuthOverlay({ onSuccess }: Props) {
 
   async function handleRegisterRequestOtp(e: React.FormEvent) {
     e.preventDefault();
-    const res = await callAuth({ action: 'registerRequestOtp', name, email, password });
+    const res = await callAuth({ action: 'registerRequestOtp', name, email, password, role });
     if (res.ok) {
       setOtp('');
       setView('verify-register');
@@ -478,6 +479,27 @@ export function AuthOverlay({ onSuccess }: Props) {
                         placeholder="nama@gmail.com"
                         className="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-300 text-slate-800 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4a94]/25 focus:border-[#0d4a94]"
                       />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="reg-role" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Role / Jabatan Akses
+                    </label>
+                    <div className="relative">
+                      <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <select
+                        id="reg-role"
+                        value={role}
+                        onChange={(e) => setRole(e.target.value)}
+                        className="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-300 text-slate-800 rounded-lg text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4a94]/25 focus:border-[#0d4a94] cursor-pointer"
+                      >
+                        <option value="Operator">Operator — Input Draft &amp; Upload Berkas</option>
+                        <option value="Bendahara">Bendahara — Pengelolaan Kas, GU &amp; SP2HL</option>
+                        <option value="Verifikator">Verifikator — Pemeriksaan &amp; Verifikasi Bukti</option>
+                        <option value="Pimpinan">Pimpinan — Monitoring Dashboard &amp; Laporan</option>
+                        <option value="Administrator">Administrator — Akses Penuh Sistem</option>
+                      </select>
                     </div>
                   </div>
 

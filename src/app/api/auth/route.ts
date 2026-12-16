@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
 import { prisma } from '@/lib/prisma';
 import {
   clearSessionCookie,
@@ -10,6 +9,7 @@ import {
 } from '@/lib/auth';
 import { appendAuditLog, appendLoginLog } from '@/lib/pmk';
 import { ensureInitialized } from '@/lib/app-data';
+import { sendSimkasEmail } from '@/lib/mailer';
 
 function generateOtp6(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -20,11 +20,7 @@ async function trySendOtpEmail(
   toName: string,
   otpCode: string,
   purpose: 'register' | 'reset'
-): Promise<{ configured: boolean; sent: boolean; error?: string }> {
-  const smtpUser = process.env.SMTP_USER?.trim();
-  const smtpPass = process.env.SMTP_PASS?.replace(/\s+/g, '').trim();
-  const resendApiKey = process.env.RESEND_API_KEY?.trim();
-
+) {
   const subject =
     purpose === 'register'
       ? `Kode OTP Pendaftaran SIMKAS: ${otpCode}`
@@ -42,69 +38,7 @@ async function trySendOtpEmail(
     </div>
   `;
 
-  // 1. Prioritas utama: SMTP (Gmail App Password atau SMTP Instansi)
-  if (smtpUser && smtpPass) {
-    try {
-      const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
-      const port = Number(process.env.SMTP_PORT || '465');
-      const secure = port === 465;
-      const fromEmail = process.env.OTP_FROM_EMAIL?.trim() || `SIMKAS KPU Sukabumi <${smtpUser}>`;
-
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
-
-      await transporter.sendMail({
-        from: fromEmail,
-        to: toEmail,
-        subject,
-        html,
-      });
-
-      return { configured: true, sent: true };
-    } catch (err) {
-      return {
-        configured: true,
-        sent: false,
-        error: err instanceof Error ? err.message : 'Gagal mengirim email via SMTP.',
-      };
-    }
-  }
-
-  // 2. Alternatif: Resend API
-  if (resendApiKey) {
-    try {
-      const fromEmail = process.env.OTP_FROM_EMAIL?.trim() || 'SIMKAS KPU Sukabumi <onboarding@resend.dev>';
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [toEmail],
-          subject,
-          html,
-        }),
-      });
-      if (res.ok) return { configured: true, sent: true };
-      const errText = await res.text();
-      return { configured: true, sent: false, error: errText };
-    } catch (err) {
-      return {
-        configured: true,
-        sent: false,
-        error: err instanceof Error ? err.message : 'Gagal mengirim email via Resend.',
-      };
-    }
-  }
-
-  // 3. Belum dikonfigurasi -> mode simulasi internal
-  return { configured: false, sent: false };
+  return sendSimkasEmail({ to: toEmail, subject, html });
 }
 
 export async function GET() {
@@ -129,6 +63,9 @@ export async function POST(req: NextRequest) {
       const email = String(body.email || '').trim().toLowerCase();
       const name = String(body.name || '').trim();
       const password = String(body.password || '');
+      const allowedRoles = ['Operator', 'Bendahara', 'Verifikator', 'Pimpinan', 'Administrator'];
+      const rawRole = String(body.role || 'Operator').trim();
+      const role = allowedRoles.includes(rawRole) ? rawRole : 'Operator';
 
       if (!email || !name || !password) {
         return NextResponse.json({ ok: false, message: 'Semua field pendaftaran wajib diisi!' });
@@ -152,7 +89,7 @@ export async function POST(req: NextRequest) {
       if (existing && existing.status === 'Menunggu OTP') {
         await prisma.user.update({
           where: { id: existing.id },
-          data: { name, passwordHash, otpCode, otpExpiry },
+          data: { name, passwordHash, otpCode, otpExpiry, role },
         });
       } else {
         await prisma.user.create({
@@ -162,7 +99,7 @@ export async function POST(req: NextRequest) {
             name,
             otpCode,
             otpExpiry,
-            role: 'Operator',
+            role,
             status: 'Menunggu OTP',
           },
         });
@@ -175,7 +112,7 @@ export async function POST(req: NextRequest) {
           message: `Gagal mengirim email OTP ke ${email}. Periksa konfigurasi SMTP/Resend di Vercel (${mail.error || 'Error'}).`,
         });
       }
-      await appendAuditLog(email, name, 'Permintaan OTP Registrasi', 'Autentikasi', `OTP dikirim untuk pendaftaran ${email}`);
+      await appendAuditLog(email, name, 'Permintaan OTP Registrasi', 'Autentikasi', `OTP dikirim untuk pendaftaran ${email} (${role})`);
 
       return NextResponse.json({
         ok: true,

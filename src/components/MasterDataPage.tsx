@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FileSpreadsheet, X } from 'lucide-react';
+import { Bell, FileSpreadsheet, Send, X } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import type { AppDataPayload } from '@/lib/types';
 
@@ -20,13 +20,19 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
   const [satkerName, setSatkerName] = useState(appData.satker.name);
   const [satkerCode, setSatkerCode] = useState(appData.satker.code);
   const [satkerAddress, setSatkerAddress] = useState(appData.satker.address);
-  const [satkerCity, setSatkerCity] = useState(appData.satker.city || 'Cibadak, Sukabumi');
-  const [kpaName, setKpaName] = useState(appData.satker.kpaName || '');
-  const [kpaNip, setKpaNip] = useState(appData.satker.kpaNip || '');
-  const [ppkName, setPpkName] = useState(appData.satker.ppkName || '');
-  const [ppkNip, setPpkNip] = useState(appData.satker.ppkNip || '');
-  const [bendaharaName, setBendaharaName] = useState(appData.satker.bendaharaName || '');
-  const [bendaharaNip, setBendaharaNip] = useState(appData.satker.bendaharaNip || '');
+  const [satkerCity, setSatkerCity] = useState(appData.satker.city || 'Sukabumi');
+  const [kpaName, setKpaName] = useState(appData.satker.kpaName || 'ARIS SETIAWAN, S.Kom., M.Si');
+  const [kpaNip, setKpaNip] = useState(appData.satker.kpaNip || '198308112010121007');
+  const [ppkName, setPpkName] = useState(appData.satker.ppkName || 'NANANG SETIADI, S.Sos.');
+  const [ppkNip, setPpkNip] = useState(appData.satker.ppkNip || '19740210 2002121005');
+  const [bendaharaName, setBendaharaName] = useState(appData.satker.bendaharaName || 'Eri Sopyan');
+  const [bendaharaNip, setBendaharaNip] = useState(appData.satker.bendaharaNip || '197407052014071003');
+  const [dasarPemeriksaan, setDasarPemeriksaan] = useState(
+    appData.satker.dasarPemeriksaan || 'Surat Keputusan Nomor 2 Tahun 2025'
+  );
+  const [notifEmails, setNotifEmails] = useState(appData.satker.notifEmails || '');
+  const [notifEnabled, setNotifEnabled] = useState(appData.satker.notifEnabled !== false);
+  const [testingNotif, setTestingNotif] = useState(false);
   const [satkerYear, setSatkerYear] = useState(activeYear);
 
   // Tahun form
@@ -102,8 +108,30 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
       ppkNip,
       bendaharaName,
       bendaharaNip,
+      dasarPemeriksaan,
+      notifEmails,
+      notifEnabled,
       activeFiscalYear: satkerYear,
     });
+  }
+
+  async function handleTestNotif() {
+    setTestingNotif(true);
+    try {
+      const res = await fetch('/api/master', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'testNotification', notifEmails }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        showBanner('success', 'Email Tes Terkirim', json.message);
+      } else {
+        showBanner('error', 'Gagal Kirim Tes', json.message);
+      }
+    } finally {
+      setTestingNotif(false);
+    }
   }
 
   async function handleSaveTahun(e: React.FormEvent) {
@@ -243,6 +271,48 @@ export function MasterDataPage({ appData, activeYear, onRefresh, showBanner }: P
                   <label className="block font-semibold text-slate-700 mb-1">NIP Bendahara Pengeluaran</label>
                   <input value={bendaharaNip} onChange={(e) => setBendaharaNip(e.target.value)} placeholder="19xxxxxxxxxxxxxx" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono" />
                 </div>
+                <div className="md:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">Dasar Pemeriksaan Kas (Register Kas)</label>
+                  <input value={dasarPemeriksaan} onChange={(e) => setDasarPemeriksaan(e.target.value)} placeholder="Surat Keputusan Nomor 2 Tahun 2025" className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                </div>
+              </div>
+            </div>
+
+            <div className="md:col-span-2 pt-3 border-t border-slate-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-xs text-[#0b2447] uppercase tracking-wide inline-flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-[#0d4a94]" />
+                  <span>Notifikasi Email Otomatis (Gmail SMTP)</span>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={notifEnabled}
+                    onChange={(e) => setNotifEnabled(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Aktifkan Notifikasi Otomatis</span>
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Kirim peringatan otomatis ke email di bawah saat serapan akun mencapai <strong>≥ 80%</strong>, ada ajuan <strong>Menunggu Verifikasi</strong>, atau siklus GU mencapai <strong>≥ 75%</strong> dari batas sekali GU.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  value={notifEmails}
+                  onChange={(e) => setNotifEmails(e.target.value)}
+                  placeholder="Pisahkan dengan koma, misal: bendahara@gmail.com, ppk@gmail.com (kosong = kirim ke SMTP_USER)"
+                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+                <button
+                  type="button"
+                  disabled={testingNotif}
+                  onClick={handleTestNotif}
+                  className="px-3.5 py-2 bg-[#0e7457] hover:bg-[#0a5c45] disabled:opacity-60 text-white font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 shrink-0 transition"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{testingNotif ? 'Mengirim...' : 'Kirim Email Tes'}</span>
+                </button>
               </div>
             </div>
 

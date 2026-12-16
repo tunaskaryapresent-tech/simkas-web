@@ -428,7 +428,13 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                 <RekeningPage appData={appData} activeYear={activeYear} user={user} onRefresh={() => loadData()} showBanner={showBanner} />
               )}
               {(page === 'pembukuan' || page === 'laporan') && (
-                <PembukuanLaporanPage mode={page} appData={appData} activeYear={activeYear} />
+                <PembukuanLaporanPage
+                  mode={page}
+                  appData={appData}
+                  activeYear={activeYear}
+                  onRefresh={() => loadData()}
+                  showBanner={showBanner}
+                />
               )}
               {page === 'pengguna' && (
                 <PenggunaPage appData={appData} currentUser={user} onRefresh={() => loadData()} showBanner={showBanner} />

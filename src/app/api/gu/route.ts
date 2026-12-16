@@ -7,6 +7,7 @@ import {
   getBatasSekaliGuForYear,
   recalculateGuAndSphlTotals,
 } from '@/lib/pmk';
+import { sendSimkasAlert } from '@/lib/mailer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -135,6 +136,26 @@ export async function POST(req: NextRequest) {
       }
       const updated = await prisma.gupBatch.findUnique({ where: { noGu } });
       await appendAuditLog(userEmail, userEmail, 'Update Rincian GU', 'Ganti Uang Persediaan', `${noGu}: ${txIds.length} transaksi ditambahkan`);
+      if (batasGu > 0 && updated && (updated.totalNilai / batasGu) * 100 >= 75) {
+        const guPct = (updated.totalNilai / batasGu) * 100;
+        try {
+          await sendSimkasAlert({
+            badge: 'Pengingat Siklus GUP ≥ 75%',
+            badgeColor: '#0e7457',
+            title: `${noGu} Mencapai ${guPct.toFixed(1)}% dari Batas Sekali GU`,
+            subject: `[SIMKAS] Pengingat Pengajuan ${noGu} (${guPct.toFixed(1)}%)`,
+            rows: [
+              ['Nomor Siklus GU', `${noGu} (TA ${updated.tahun})`],
+              ['Akumulasi Nilai GU', `${formatServerRp(updated.totalNilai)} (${updated.jumlahTransaksi} transaksi)`],
+              ['Batas Sekali GU', formatServerRp(batasGu)],
+              ['Persentase Terisi', `${guPct.toFixed(1)}%`],
+            ],
+            footerNote: 'Akumulasi GUP sudah mendekati batas maksimal. Segera ekspor bahan GU ke Excel (.xlsx) untuk pengajuan ke SAKTI.',
+          });
+        } catch {
+          // ignore mail error
+        }
+      }
       return NextResponse.json({
         ok: true,
         message: `Rincian ${noGu} diperbarui (${updated?.jumlahTransaksi || 0} transaksi, Total ${formatServerRp(updated?.totalNilai || 0)}).`,
