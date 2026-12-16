@@ -1,19 +1,40 @@
 'use client';
 
 import { useState } from 'react';
-import { UserPlus, X } from 'lucide-react';
-import type { AppDataPayload, UserItem } from '@/lib/types';
+import { Trash2, UserPlus, X } from 'lucide-react';
+import type { AppDataPayload, SessionUser, UserItem } from '@/lib/types';
 
 interface Props {
   appData: AppDataPayload;
+  currentUser: SessionUser;
   onRefresh: () => void;
   showBanner: (type: 'success' | 'warning' | 'error', title: string, msg: string) => void;
 }
 
-export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
+export function PenggunaPage({ appData, currentUser, onRefresh, showBanner }: Props) {
   const [sub, setSub] = useState<'daftar' | 'akses' | 'login' | 'audit'>('daftar');
   const [modalUser, setModalUser] = useState<(Partial<UserItem> & { password?: string }) | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const isAdmin = currentUser.role === 'Administrator';
+
+  async function deleteUser(u: UserItem) {
+    if (!confirm(`Yakin ingin menghapus akun "${u.name}" (${u.email}) secara permanen?`)) return;
+    setDeletingId(u.id);
+    try {
+      const res = await fetch(`/api/users?id=${u.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.ok) {
+        showBanner('success', 'Akun Dihapus', json.message);
+        onRefresh();
+      } else {
+        showBanner('error', 'Ditolak', json.message || 'Gagal menghapus akun.');
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   async function submitUser(e: React.FormEvent) {
     e.preventDefault();
@@ -71,21 +92,45 @@ export function PenggunaPage({ appData, onRefresh, showBanner }: Props) {
               </tr>
             </thead>
             <tbody>
-              {appData.users.map((u) => (
-                <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50/80">
-                  <td className="py-2.5 px-3 font-semibold text-[#0b2447]">{u.name}</td>
-                  <td className="py-2.5 px-3">{u.email}</td>
-                  <td className="py-2.5 px-3 font-semibold">{u.role}</td>
-                  <td className="py-2.5 px-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${u.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : u.status === 'Menunggu OTP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
-                      {u.status}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <button onClick={() => setModalUser({ ...u, password: '' })} className="text-[#0d4a94] hover:underline font-semibold">Edit / Hak Akses</button>
-                  </td>
-                </tr>
-              ))}
+              {appData.users.map((u) => {
+                const isSelf =
+                  u.id === currentUser.id || u.email.toLowerCase() === currentUser.email.toLowerCase();
+                return (
+                  <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                    <td className="py-2.5 px-3 font-semibold text-[#0b2447]">
+                      {u.name}
+                      {isSelf && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">
+                          Anda
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3">{u.email}</td>
+                    <td className="py-2.5 px-3 font-semibold">{u.role}</td>
+                    <td className="py-2.5 px-3">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${u.status === 'Aktif' ? 'bg-emerald-100 text-emerald-800' : u.status === 'Menunggu OTP' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                        {u.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-3">
+                      <button onClick={() => setModalUser({ ...u, password: '' })} className="text-[#0d4a94] hover:underline font-semibold">
+                        Edit / Hak Akses
+                      </button>
+                      {isAdmin && !isSelf && (
+                        <button
+                          disabled={deletingId === u.id}
+                          onClick={() => deleteUser(u)}
+                          className="text-rose-600 hover:underline font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                          title="Hapus akun pengguna"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{deletingId === u.id ? 'Menghapus...' : 'Hapus'}</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

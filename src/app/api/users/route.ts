@@ -50,3 +50,64 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = await getSessionUser();
+    if (!session || session.role !== 'Administrator') {
+      return NextResponse.json(
+        { ok: false, message: 'Ditolak: Hanya Administrator yang berhak menghapus akun pengguna.' },
+        { status: 403 }
+      );
+    }
+
+    const idParam = req.nextUrl.searchParams.get('id');
+    const id = idParam ? parseInt(idParam, 10) : NaN;
+    if (!id || Number.isNaN(id)) {
+      return NextResponse.json({ ok: false, message: 'ID pengguna tidak valid.' }, { status: 400 });
+    }
+
+    const target = await prisma.user.findUnique({ where: { id } });
+    if (!target) {
+      return NextResponse.json({ ok: false, message: 'Akun pengguna tidak ditemukan.' }, { status: 404 });
+    }
+
+    if (target.id === session.id || target.email.toLowerCase() === session.email.toLowerCase()) {
+      return NextResponse.json({
+        ok: false,
+        message: 'Tidak dapat menghapus akun Administrator yang sedang Anda gunakan login.',
+      });
+    }
+
+    if (target.role === 'Administrator' && target.status === 'Aktif') {
+      const activeAdminCount = await prisma.user.count({
+        where: { role: 'Administrator', status: 'Aktif' },
+      });
+      if (activeAdminCount <= 1) {
+        return NextResponse.json({
+          ok: false,
+          message: 'Tidak dapat menghapus satu-satunya Administrator aktif di sistem.',
+        });
+      }
+    }
+
+    await prisma.user.delete({ where: { id } });
+    await appendAuditLog(
+      session.email,
+      session.name,
+      'Hapus Akun Pengguna',
+      'Manajemen Pengguna',
+      `${target.email} (${target.name} • ${target.role})`
+    );
+
+    return NextResponse.json({
+      ok: true,
+      message: `Akun ${target.name} (${target.email}) berhasil dihapus permanen.`,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, message: 'Gagal menghapus pengguna: ' + (error instanceof Error ? error.message : String(error)) },
+      { status: 500 }
+    );
+  }
+}
