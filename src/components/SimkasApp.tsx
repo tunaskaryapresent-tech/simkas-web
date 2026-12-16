@@ -12,10 +12,12 @@ import {
   HeartHandshake,
   Layers,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   PieChart,
   ShieldCheck,
+  UserCheck,
   Users,
   X,
   XCircle,
@@ -27,6 +29,7 @@ import { MasterDataPage } from './MasterDataPage';
 import { AnggaranPage } from './AnggaranPage';
 import { GuPage } from './GuPage';
 import { HibahPage } from './HibahPage';
+import { AdhocPage } from './AdhocPage';
 import { RekeningPage } from './RekeningPage';
 import { PembukuanLaporanPage } from './PembukuanLaporanPage';
 import { PenggunaPage } from './PenggunaPage';
@@ -38,6 +41,7 @@ type PageKey =
   | 'anggaran'
   | 'gu'
   | 'hibah'
+  | 'adhoc'
   | 'rekening'
   | 'pembukuan'
   | 'laporan'
@@ -109,7 +113,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
     setUser(null);
   }
 
-  const navGroups: { title: string; items: { key: PageKey; label: string; icon: typeof LayoutDashboard }[] }[] = [
+  const navGroups: { title: string; items: { key: PageKey; label: string; icon: typeof LayoutDashboard; locked?: boolean }[] }[] = [
     {
       title: 'Utama',
       items: [
@@ -123,6 +127,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
         { key: 'anggaran', label: 'Manajemen Anggaran', icon: PieChart },
         { key: 'gu', label: 'Ganti Uang Persediaan', icon: Layers },
         { key: 'hibah', label: 'Penggunaan Dana Hibah', icon: HeartHandshake },
+        { key: 'adhoc', label: 'Pengelolaan Badan Adhoc', icon: UserCheck, locked: true },
         { key: 'rekening', label: 'Manajemen Rekening', icon: Building2 },
       ],
     },
@@ -321,6 +326,14 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                     >
                       <Icon className="w-4 h-4 shrink-0" />
                       <span className="truncate flex-1">{item.label}</span>
+                      {item.locked && (
+                        <span
+                          title="Modul terkunci (mode pratinjau)"
+                          className="p-1 rounded bg-amber-400/15 border border-amber-400/30 text-amber-300 shrink-0"
+                        >
+                          <Lock className="w-3 h-3" />
+                        </span>
+                      )}
                       {badge && (
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums shrink-0 ${
@@ -424,6 +437,7 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                   showBanner={showBanner}
                 />
               )}
+              {page === 'adhoc' && <AdhocPage activeYear={activeYear} />}
               {page === 'rekening' && (
                 <RekeningPage appData={appData} activeYear={activeYear} user={user} onRefresh={() => loadData()} showBanner={showBanner} />
               )}
