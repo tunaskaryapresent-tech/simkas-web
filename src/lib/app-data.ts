@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { runSeed } from '../../prisma/seed';
 import { inferJenisBelanja, inferProgramCode } from './pmk';
+import { matchesDateFilter, type DateFilterMode } from './date-filter';
 import type { AppDataPayload, DashboardStatsPayload, RegisterKasRecord } from './types';
 
 let initializedOnce = false;
@@ -177,12 +178,23 @@ export async function getAppData(): Promise<AppDataPayload> {
     };
   });
 
+  const dipaCountByBase: Record<string, number> = {};
+  for (const d of dipaRaw) {
+    const sumberDana = (d.sumberDana || 'APBN').toUpperCase();
+    const kodeProgram = d.kodeProgram === 'WA' || d.kodeProgram === 'CQ' ? d.kodeProgram : inferProgramCode(d.code, d.classification);
+    const k = `${d.code}__${d.tahun}__${sumberDana}__${kodeProgram}`;
+    dipaCountByBase[k] = (dipaCountByBase[k] || 0) + 1;
+  }
+
   const dipa = dipaRaw.map((d) => {
     const sumberDana = (d.sumberDana || 'APBN').toUpperCase();
     const kodeProgram = d.kodeProgram === 'WA' || d.kodeProgram === 'CQ' ? d.kodeProgram : inferProgramCode(d.code, d.classification);
     const paguAkhir = d.paguAwal + d.revisi;
     const baseKey = `${d.code}__${d.tahun}__${sumberDana}__${kodeProgram}`;
-    const realization = d.kodeKegiatan ? realizationKegMap[`${baseKey}__${d.kodeKegiatan}`] || 0 : realizationMap[baseKey] || 0;
+    const realization =
+      d.kodeKegiatan && (dipaCountByBase[baseKey] || 0) > 1
+        ? realizationKegMap[`${baseKey}__${d.kodeKegiatan}`] || 0
+        : realizationMap[baseKey] || 0;
     return {
       id: d.id,
       code: d.code,
@@ -334,7 +346,9 @@ export async function getAppData(): Promise<AppDataPayload> {
 export function computeDashboardStats(
   appData: AppDataPayload,
   period: string,
-  yearFilter?: string
+  yearFilter?: string,
+  dateFrom?: string,
+  dateTo?: string
 ): DashboardStatsPayload {
   const activeYear = String(yearFilter || appData.activeYear || '2027');
   const dipa = appData.dipa.filter((d) => String(d.tahun) === activeYear);
@@ -348,6 +362,14 @@ export function computeDashboardStats(
 
   const filteredTx = transactions.filter((tx) => {
     if (!tx.bkuDate) return false;
+    if (period === 'ytd' || period === 'this_month' || period === 'last_month' || period === 'range') {
+      return matchesDateFilter(
+        tx.bkuDate,
+        { mode: period as DateFilterMode, dateFrom: dateFrom || '', dateTo: dateTo || '' },
+        activeYear,
+        now
+      );
+    }
     const parts = tx.bkuDate.split('-');
     const txYear = parseInt(parts[0], 10);
     const txMonth = parseInt(parts[1], 10) - 1;

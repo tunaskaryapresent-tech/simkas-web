@@ -7,7 +7,9 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const period = searchParams.get('period') || 'all';
     const year = searchParams.get('year') || appData.activeYear;
-    const stats = computeDashboardStats(appData, period, year);
+    const dateFrom = searchParams.get('dateFrom') || '';
+    const dateTo = searchParams.get('dateTo') || '';
+    const stats = computeDashboardStats(appData, period, year, dateFrom, dateTo);
     return NextResponse.json({ ok: true, data: appData, stats });
   } catch (error) {
     return NextResponse.json(

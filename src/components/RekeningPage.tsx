@@ -1,9 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Lock, Plus, Unlock, Upload } from 'lucide-react';
+import { CheckCircle2, Lock, Pencil, Plus, Unlock, Upload, X } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
+import { matchesDateFilter, type DateFilterValue } from '@/lib/date-filter';
+import { TransactionDateFilterBar } from './TransactionDateFilterBar';
 import type { AppDataPayload, SessionUser } from '@/lib/types';
+
+type AccountBankItem = AppDataPayload['accountsBank'][number];
 
 interface Props {
   appData: AppDataPayload;
@@ -22,9 +26,67 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
   const [nominal, setNominal] = useState('');
   const [referensiBank, setReferensiBank] = useState('');
   const [periodToToggle, setPeriodToToggle] = useState(`${activeYear}-01`);
+  const [mutDateFilter, setMutDateFilter] = useState<DateFilterValue>({ mode: 'all', dateFrom: '', dateTo: '' });
   const [saving, setSaving] = useState(false);
 
-  const muts = appData.bankMutations.filter((m) => String(m.tahun) === String(activeYear));
+  // Modal Edit Saldo Kas Bank
+  const [editRek, setEditRek] = useState<AccountBankItem | null>(null);
+  const [editMode, setEditMode] = useState<'saldoAkhir' | 'saldoAwal'>('saldoAkhir');
+  const [editAmount, setEditAmount] = useState('');
+  const [editNamaBank, setEditNamaBank] = useState('');
+  const [editNamaRek, setEditNamaRek] = useState('');
+  const [editReason, setEditReason] = useState('');
+
+  const muts = appData.bankMutations.filter(
+    (m) => String(m.tahun) === String(activeYear) && matchesDateFilter(m.tanggal, mutDateFilter, activeYear)
+  );
+  const totalSaldoKasBank = appData.accountsBank.reduce((acc, r) => acc + r.saldoAkhir, 0);
+  const totalSaldoApbn = appData.accountsBank
+    .filter((r) => r.sumberDana === 'APBN')
+    .reduce((acc, r) => acc + r.saldoAkhir, 0);
+  const totalSaldoHibah = appData.accountsBank
+    .filter((r) => r.sumberDana === 'HIBAH')
+    .reduce((acc, r) => acc + r.saldoAkhir, 0);
+
+  function openEditBalance(r: AccountBankItem) {
+    setEditRek(r);
+    setEditMode('saldoAkhir');
+    setEditAmount(String(r.saldoAkhir));
+    setEditNamaBank(r.namaBank);
+    setEditNamaRek(r.namaRekening);
+    setEditReason('');
+  }
+
+  async function submitEditBalance(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editRek) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/master', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'updateBankBalance',
+          id: editRek.id,
+          mode: editMode,
+          amount: parseFloat(editAmount) || 0,
+          namaBank: editNamaBank,
+          namaRekening: editNamaRek,
+          reason: editReason || 'Penyesuaian Saldo Kas Bank',
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        setEditRek(null);
+        showBanner('success', 'Saldo Kas Bank Diperbarui', json.message);
+        onRefresh();
+      } else {
+        showBanner('error', 'Gagal Memperbarui Saldo', json.message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function callMutasi(body: Record<string, unknown>) {
     setSaving(true);
@@ -100,37 +162,65 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
 
       <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm text-xs">
         {sub === 'daftar' ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
-                  <th className="py-2.5 px-3">No. Rekening</th>
-                  <th className="py-2.5 px-3">Bank</th>
-                  <th className="py-2.5 px-3">Nama Rekening</th>
-                  <th className="py-2.5 px-3">Sumber Dana</th>
-                  <th className="py-2.5 px-3 text-right">Saldo Awal</th>
-                  <th className="py-2.5 px-3 text-right">Mutasi Netto</th>
-                  <th className="py-2.5 px-3 text-right">Saldo Akhir</th>
-                </tr>
-              </thead>
-              <tbody>
-                {appData.accountsBank.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447]">{r.noRekening}</td>
-                    <td className="py-2.5 px-3">{r.namaBank}</td>
-                    <td className="py-2.5 px-3 font-medium text-slate-700">{r.namaRekening}</td>
-                    <td className="py-2.5 px-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${r.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#0b2447]'}`}>
-                        {r.sumberDana}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(r.saldoAwal)}</td>
-                    <td className="py-2.5 px-3 text-right font-semibold text-[#0d4a94] tabular-nums">{formatRupiah(r.mutasiNet)}</td>
-                    <td className="py-2.5 px-3 text-right font-extrabold text-emerald-700 tabular-nums">{formatRupiah(r.saldoAkhir)}</td>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-slate-500">Total Saldo Kas Bank</div>
+                <div className="text-base font-extrabold text-[#0b2447] mt-0.5 tabular-nums">{formatRupiah(totalSaldoKasBank)}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
+                <div className="text-slate-500">Total Kas Bank APBN</div>
+                <div className="text-base font-extrabold text-[#0d4a94] mt-0.5 tabular-nums">{formatRupiah(totalSaldoApbn)}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <div className="text-slate-500">Total Kas Bank Hibah</div>
+                <div className="text-base font-extrabold text-emerald-700 mt-0.5 tabular-nums">{formatRupiah(totalSaldoHibah)}</div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-slate-50 border-y border-slate-200 text-[#0b2447]">
+                    <th className="py-2.5 px-3">No. Rekening</th>
+                    <th className="py-2.5 px-3">Bank</th>
+                    <th className="py-2.5 px-3">Nama Rekening</th>
+                    <th className="py-2.5 px-3">Sumber Dana</th>
+                    <th className="py-2.5 px-3 text-right">Saldo Awal</th>
+                    <th className="py-2.5 px-3 text-right">Mutasi Netto</th>
+                    <th className="py-2.5 px-3 text-right">Saldo Akhir</th>
+                    <th className="py-2.5 px-3 text-center">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {appData.accountsBank.map((r) => (
+                    <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50/80">
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#0b2447] whitespace-nowrap">{r.noRekening}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">{r.namaBank}</td>
+                      <td className="py-2.5 px-3 font-medium text-slate-700">{r.namaRekening}</td>
+                      <td className="py-2.5 px-3">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${r.sumberDana === 'HIBAH' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#0b2447]'}`}>
+                          {r.sumberDana}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{formatRupiah(r.saldoAwal)}</td>
+                      <td className="py-2.5 px-3 text-right font-semibold text-[#0d4a94] tabular-nums whitespace-nowrap">{formatRupiah(r.mutasiNet)}</td>
+                      <td className="py-2.5 px-3 text-right font-extrabold text-emerald-700 tabular-nums whitespace-nowrap">{formatRupiah(r.saldoAkhir)}</td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEditBalance(r)}
+                          className="px-2.5 py-1 rounded-lg bg-[#0b2447]/5 hover:bg-[#0b2447] text-[#0b2447] hover:text-white border border-[#0b2447]/20 font-semibold text-[11px] inline-flex items-center gap-1 transition"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit Saldo</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -176,6 +266,15 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
               </label>
             </div>
 
+            <TransactionDateFilterBar
+              value={mutDateFilter}
+              onChange={setMutDateFilter}
+              activeYear={activeYear}
+              matchedCount={muts.length}
+              matchedTotal={muts.reduce((acc, m) => acc + m.nominal, 0)}
+              compact
+            />
+
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
@@ -215,6 +314,135 @@ export function RekeningPage({ appData, activeYear, user, onRefresh, showBanner 
           </div>
         )}
       </div>
+
+      {/* MODAL EDIT SALDO KAS BANK */}
+      {editRek && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 no-print">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="bg-[#0b2447] text-white px-5 py-3.5 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-sm">Edit Jumlah Saldo Kas Bank</h3>
+                <p className="text-[11px] text-white/75 font-mono">
+                  {editRek.noRekening} • {editRek.sumberDana}
+                </p>
+              </div>
+              <button type="button" onClick={() => setEditRek(null)} className="p-1 rounded hover:bg-white/10">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={submitEditBalance} className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-3 gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200 tabular-nums">
+                <div>
+                  <div className="text-[10px] text-slate-500">Saldo Awal</div>
+                  <div className="font-bold text-slate-700">{formatRupiah(editRek.saldoAwal)}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500">Mutasi BKU</div>
+                  <div className="font-bold text-[#0d4a94]">{formatRupiah(editRek.mutasiNet)}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-slate-500">Saldo Akhir</div>
+                  <div className="font-extrabold text-emerald-700">{formatRupiah(editRek.saldoAkhir)}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 p-1 rounded-lg bg-slate-100 border border-slate-200 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditMode('saldoAkhir');
+                    setEditAmount(String(editRek.saldoAkhir));
+                  }}
+                  className={`py-1.5 rounded-md transition ${
+                    editMode === 'saldoAkhir' ? 'bg-white text-[#0b2447] shadow-sm' : 'text-slate-500'
+                  }`}
+                >
+                  Atur Saldo Akhir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditMode('saldoAwal');
+                    setEditAmount(String(editRek.saldoAwal));
+                  }}
+                  className={`py-1.5 rounded-md transition ${
+                    editMode === 'saldoAwal' ? 'bg-white text-[#0b2447] shadow-sm' : 'text-slate-500'
+                  }`}
+                >
+                  Atur Saldo Awal
+                </button>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  {editMode === 'saldoAkhir' ? 'Jumlah Saldo Kas Bank Saat Ini (Rp) *' : 'Jumlah Saldo Awal Rekening (Rp) *'}
+                </label>
+                <input
+                  type="number"
+                  required
+                  value={editAmount}
+                  onChange={(e) => setEditAmount(e.target.value)}
+                  className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg font-extrabold text-sm text-[#0b2447] tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0d4a94]/25"
+                />
+                <p className="text-[10px] text-slate-500 mt-1 tabular-nums">
+                  {editMode === 'saldoAkhir'
+                    ? `Saldo Akhir langsung menjadi ${formatRupiah(parseFloat(editAmount) || 0)} (Saldo Awal otomatis disesuaikan menjadi ${formatRupiah(
+                        (parseFloat(editAmount) || 0) - editRek.mutasiNet
+                      )}).`
+                    : `Saldo Akhir akan menjadi ${formatRupiah((parseFloat(editAmount) || 0) + editRek.mutasiNet)} setelah mutasi BKU.`}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nama Bank</label>
+                  <input
+                    value={editNamaBank}
+                    onChange={(e) => setEditNamaBank(e.target.value)}
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nama Rekening</label>
+                  <input
+                    value={editNamaRek}
+                    onChange={(e) => setEditNamaRek(e.target.value)}
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Catatan / Alasan Penyesuaian</label>
+                <input
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  placeholder="Contoh: Penyesuaian saldo riil rekening koran BRI..."
+                  className="w-full h-9 px-3 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditRek(null)}
+                  className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-[#0b2447] hover:bg-[#123568] disabled:opacity-50 text-white font-semibold transition"
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan Saldo Kas Bank'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

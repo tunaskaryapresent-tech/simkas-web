@@ -6,14 +6,17 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Paperclip,
-  Plus,
   PlusCircle,
   Printer,
+  Send,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import { downloadExcelWorkbook } from '@/lib/excel';
+import { matchesDateFilter, type DateFilterValue } from '@/lib/date-filter';
+import { TransactionDateFilterBar } from './TransactionDateFilterBar';
 import { KwitansiPrintModal, TransactionFormModal } from './TransactionModals';
 import type { AppDataPayload, SessionUser, TransactionItem } from '@/lib/types';
 
@@ -25,15 +28,13 @@ interface Props {
   showBanner: (type: 'success' | 'warning' | 'error', title: string, msg: string) => void;
 }
 
+const AUTO_GU_LIMIT = 10_000_000; // Standar otomatis per Rp 10.000.000 per siklus GU
+
 export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Props) {
   const [sub, setSub] = useState<'daftar' | 'belanja' | 'rekap'>('daftar');
-  const [noGu, setNoGu] = useState('GU-01');
-  const [siklusKe, setSiklusKe] = useState('1');
-  const [keterangan, setKeterangan] = useState('');
   const [monitorGuNo, setMonitorGuNo] = useState<string>('');
-  const [selectedGu, setSelectedGu] = useState<string>('');
-  const [selectedTxIds, setSelectedTxIds] = useState<number[]>([]);
   const [searchTx, setSearchTx] = useState('');
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: 'all', dateFrom: '', dateTo: '' });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -49,10 +50,12 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
     (t) => String(t.tahun) === String(activeYear) && t.sumberDana === 'APBN'
   );
   const filteredApbnTxs = apbnTxs.filter((t) => {
+    if (!matchesDateFilter(t.bkuDate, dateFilter, activeYear)) return false;
     const q = searchTx.toLowerCase();
     if (!q) return true;
     return `${t.bkuNo} ${t.description} ${t.accountCode} ${t.recipient} ${t.noGu}`.toLowerCase().includes(q);
   });
+  const filteredApbnTotal = filteredApbnTxs.reduce((acc, t) => acc + t.amount, 0);
 
   const unassignedApbn = apbnTxs.filter((t) => t.mekanismeBayar === 'UP/GUP' && !t.noGu);
 
@@ -61,19 +64,18 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
   const totalCqGu = gus.reduce((acc, g) => acc + g.nilaiCq, 0);
   const totalUnassigned = unassignedApbn.reduce((acc, t) => acc + t.amount, 0);
 
-  const yearRecord = appData.years.find((y) => String(y.tahun) === String(activeYear));
-  const batasSekaliGu = yearRecord?.batasSekaliGu || 0;
+  const batasSekaliGu = AUTO_GU_LIMIT;
+
+  const isGuClosed = (status: string) =>
+    status === 'Diajukan' || status === 'Disahkan SAKTI' || status === 'SP2D Cair';
 
   const activeMonitorGu =
     gus.find((g) => g.noGu === monitorGuNo) ||
-    gus.find((g) => g.status !== 'Disahkan SAKTI' && g.status !== 'SP2D Cair') ||
+    gus.find((g) => !isGuClosed(g.status)) ||
     gus[gus.length - 1] ||
     null;
 
-  const monitorPct =
-    activeMonitorGu && batasSekaliGu > 0
-      ? Math.min(100, (activeMonitorGu.totalNilai / batasSekaliGu) * 100)
-      : 0;
+  const monitorPct = activeMonitorGu ? Math.min(100, (activeMonitorGu.totalNilai / batasSekaliGu) * 100) : 0;
 
   async function callGu(body: Record<string, unknown>) {
     setSaving(true);
@@ -307,13 +309,11 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h3 className="font-extrabold text-sm text-[#0b2447]">
-                      Monitor Siklus GU Aktif (TA {activeYear})
+                      Monitor Siklus GU Otomatis (TA {activeYear})
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Batas sekali GU TA {activeYear}:{' '}
-                      <strong className="text-[#0b2447]">
-                        {batasSekaliGu > 0 ? formatRupiah(batasSekaliGu) : 'Rp 0 (Belum Ditetapkan — Atur di Master Tahun)'}
-                      </strong>
+                      Batas otomatis per siklus:{' '}
+                      <strong className="text-[#0b2447]">{formatRupiah(batasSekaliGu)}</strong> • Setiap belanja UP/GUP otomatis masuk siklus aktif dan membuka siklus berikutnya saat mencapai Rp 10 juta atau saat GU diajukan.
                     </p>
                   </div>
                   {gus.length > 0 && (
@@ -336,35 +336,63 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span>
                         Akumulasi <strong>{activeMonitorGu.noGu}</strong>:{' '}
-                        <strong className="text-[#0b2447] tabular-nums">{formatRupiah(activeMonitorGu.totalNilai)}</strong> (
-                        {activeMonitorGu.jumlahTransaksi} transaksi)
+                        <strong className="text-[#0b2447] tabular-nums">{formatRupiah(activeMonitorGu.totalNilai)}</strong>{' '}
+                        / {formatRupiah(batasSekaliGu)} ({activeMonitorGu.jumlahTransaksi} transaksi)
                       </span>
-                      <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-                        {batasSekaliGu > 0 ? `${monitorPct.toFixed(1)}% dari Batas GU` : activeMonitorGu.status}
+                      <span
+                        className={`px-2.5 py-0.5 rounded text-[10px] font-bold ${
+                          activeMonitorGu.status === 'Disahkan SAKTI' || activeMonitorGu.status === 'SP2D Cair'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : activeMonitorGu.status === 'Diajukan'
+                            ? 'bg-blue-100 text-[#0d4a94]'
+                            : monitorPct >= 80
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {monitorPct.toFixed(1)}% • {activeMonitorGu.status}
                       </span>
                     </div>
                     <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                       <div
-                        className="bg-[#0d4a94] h-2.5 rounded-full transition-all"
-                        style={{ width: `${batasSekaliGu > 0 ? monitorPct : activeMonitorGu.totalNilai > 0 ? 100 : 0}%` }}
+                        className={`h-2.5 rounded-full transition-all ${
+                          monitorPct >= 100 ? 'bg-emerald-600' : monitorPct >= 80 ? 'bg-amber-500' : 'bg-[#0d4a94]'
+                        }`}
+                        style={{ width: `${monitorPct}%` }}
                       />
                     </div>
                     {activeMonitorGu.status !== 'Disahkan SAKTI' && activeMonitorGu.status !== 'SP2D Cair' && (
-                      <div className="pt-1 flex justify-end">
+                      <div className="pt-1 flex flex-wrap justify-end gap-2">
+                        {activeMonitorGu.status !== 'Diajukan' && (
+                          <button
+                            disabled={saving || activeMonitorGu.jumlahTransaksi === 0}
+                            onClick={async () => {
+                              const res = await callGu({ action: 'submitAndNextCycle', noGu: activeMonitorGu.noGu });
+                              if (res?.data?.nextNoGu) setMonitorGuNo(res.data.nextNoGu);
+                            }}
+                            className="px-4 py-2 bg-[#0e7457] hover:bg-[#0a5c45] disabled:opacity-50 text-white font-semibold rounded-lg shadow-sm inline-flex items-center space-x-1.5"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>Ajukan {activeMonitorGu.noGu} &amp; Buka Siklus Berikutnya</span>
+                          </button>
+                        )}
                         <button
                           disabled={saving}
-                          onClick={() => callGu({ action: 'approveAndNextCycle', noGu: activeMonitorGu.noGu })}
-                          className="px-4 py-2 bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg shadow-sm inline-flex items-center space-x-1.5"
+                          onClick={async () => {
+                            const res = await callGu({ action: 'approveAndNextCycle', noGu: activeMonitorGu.noGu });
+                            if (res?.data?.nextNoGu) setMonitorGuNo(res.data.nextNoGu);
+                          }}
+                          className="px-4 py-2 bg-[#0b2447] hover:bg-[#123568] disabled:opacity-50 text-white font-semibold rounded-lg shadow-sm inline-flex items-center space-x-1.5"
                         >
                           <CheckCircle className="w-4 h-4 text-emerald-300" />
-                          <span>Tandai Disahkan SAKTI &amp; Buka Siklus GU Berikutnya</span>
+                          <span>Tandai Disahkan SAKTI</span>
                         </button>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="text-[11px] text-slate-500">
-                    Belum ada siklus GU aktif pada TA {activeYear}. Buat siklus baru di bawah untuk mulai mengelompokkan transaksi APBN.
+                  <div className="text-[11px] text-slate-600">
+                    Siklus <strong>GU-01</strong> akan dibuat otomatis begitu Anda mencatat transaksi belanja APBN (UP/GUP) pertama melalui tombol <strong>&ldquo;Input Belanja APBN&rdquo;</strong> di kanan atas. Tidak perlu membuat siklus secara manual.
                   </div>
                 )}
               </div>
@@ -379,72 +407,34 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                   <div className="text-slate-500">Total Akumulasi Pengajuan GU</div>
                   <div className="text-base font-extrabold text-emerald-700 mt-0.5 tabular-nums">{formatRupiah(totalNilaiGu)}</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
-                  <div className="text-slate-500">Belanja APBN Belum Masuk GU</div>
-                  <div className="text-base font-extrabold text-amber-800 mt-0.5 tabular-nums">
-                    {formatRupiah(totalUnassigned)} ({unassignedApbn.length} tx)
+                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
+                  <div className="text-slate-500">Batas Otomatis Per Siklus</div>
+                  <div className="text-base font-extrabold text-[#0b2447] mt-0.5 tabular-nums">
+                    {formatRupiah(batasSekaliGu)}
                   </div>
                 </div>
               </div>
 
-              {/* Create GU Form */}
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const res = await callGu({
-                    action: 'create',
-                    noGu,
-                    tahun: activeYear,
-                    siklusKe: parseInt(siklusKe, 10) || 1,
-                    keterangan,
-                    sumberDana: 'APBN',
-                  });
-                  if (res?.ok) {
-                    const nextNum = gus.length + 2;
-                    setNoGu(`GU-${String(nextNum).padStart(2, '0')}`);
-                    setSiklusKe(String(nextNum));
-                    setKeterangan('');
-                  }
-                }}
-                className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end p-4 bg-slate-50 border border-slate-200 rounded-xl"
-              >
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Nomor GU *</label>
-                  <input
-                    required
-                    value={noGu}
-                    onChange={(e) => setNoGu(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono font-bold"
-                  />
+              {unassignedApbn.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="text-amber-900">
+                    <div className="font-bold">
+                      Ditemukan {unassignedApbn.length} transaksi UP/GUP lama ({formatRupiah(totalUnassigned)}) belum masuk siklus GU
+                    </div>
+                    <div className="text-[11px] text-amber-800">
+                      Klik tombol di samping agar sistem otomatis membagi dan memasukkannya ke siklus GU per Rp 10 juta.
+                    </div>
+                  </div>
+                  <button
+                    disabled={saving}
+                    onClick={() => callGu({ action: 'autoAssignUnassigned', tahun: activeYear })}
+                    className="px-3.5 py-2 bg-[#0b2447] hover:bg-[#123568] disabled:opacity-50 text-white font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#f0b429]" />
+                    <span>Kelompokkan Otomatis ke GU</span>
+                  </button>
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Siklus Ke</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={siklusKe}
-                    onChange={(e) => setSiklusKe(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Keterangan</label>
-                  <input
-                    value={keterangan}
-                    onChange={(e) => setKeterangan(e.target.value)}
-                    placeholder="GUP Operasional Bulan..."
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <button
-                  disabled={saving}
-                  type="submit"
-                  className="bg-[#0b2447] hover:bg-[#123568] text-white font-semibold rounded-lg px-4 py-2 flex items-center justify-center space-x-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Buat Siklus GU</span>
-                </button>
-              </form>
+              )}
 
               {/* 8-Column GU Table */}
               <div className="overflow-x-auto">
@@ -492,6 +482,8 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                               className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                                 g.status === 'Disahkan SAKTI' || g.status === 'SP2D Cair'
                                   ? 'bg-emerald-100 text-emerald-800'
+                                  : g.status === 'Diajukan'
+                                  ? 'bg-blue-100 text-[#0d4a94]'
                                   : 'bg-amber-100 text-amber-800'
                               }`}
                             >
@@ -500,9 +492,26 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">{g.keterangan || '-'}</td>
                           <td className="py-2.5 px-3 text-center whitespace-nowrap space-x-2">
+                            {!isGuClosed(g.status) && g.jumlahTransaksi > 0 && (
+                              <button
+                                disabled={saving}
+                                onClick={async () => {
+                                  const res = await callGu({ action: 'submitAndNextCycle', noGu: g.noGu });
+                                  if (res?.data?.nextNoGu) setMonitorGuNo(res.data.nextNoGu);
+                                }}
+                                className="text-[#0d4a94] hover:underline font-semibold inline-flex items-center"
+                              >
+                                <Send className="w-3 h-3 mr-0.5" />
+                                Ajukan
+                              </button>
+                            )}
                             {g.status !== 'Disahkan SAKTI' && g.status !== 'SP2D Cair' && (
                               <button
-                                onClick={() => callGu({ action: 'approveAndNextCycle', noGu: g.noGu })}
+                                disabled={saving}
+                                onClick={async () => {
+                                  const res = await callGu({ action: 'approveAndNextCycle', noGu: g.noGu });
+                                  if (res?.data?.nextNoGu) setMonitorGuNo(res.data.nextNoGu);
+                                }}
                                 className="text-emerald-700 hover:underline font-semibold inline-flex items-center"
                               >
                                 <CheckCircle className="w-3.5 h-3.5 mr-0.5" />
@@ -510,6 +519,7 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                               </button>
                             )}
                             <button
+                              disabled={saving}
                               onClick={() => callGu({ action: 'delete', noGu: g.noGu })}
                               className="text-rose-600 hover:underline inline-flex items-center"
                             >
@@ -522,70 +532,19 @@ export function GuPage({ appData, activeYear, user, onRefresh, showBanner }: Pro
                   </tbody>
                 </table>
               </div>
-
-              {unassignedApbn.length > 0 && (
-                <div className="pt-4 border-t space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-bold text-[#0b2447]">
-                      Belanja APBN (UP/GUP) Belum Masuk Siklus GU ({unassignedApbn.length})
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={selectedGu}
-                        onChange={(e) => setSelectedGu(e.target.value)}
-                        className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"
-                      >
-                        <option value="">-- Pilih Target GU --</option>
-                        {gus
-                          .filter((g) => g.status !== 'Disahkan SAKTI' && g.status !== 'SP2D Cair')
-                          .map((g) => (
-                            <option key={g.id} value={g.noGu}>
-                              {g.noGu}
-                            </option>
-                          ))}
-                      </select>
-                      <button
-                        disabled={saving || !selectedGu || selectedTxIds.length === 0}
-                        onClick={async () => {
-                          const res = await callGu({ action: 'assign', noGu: selectedGu, txIds: selectedTxIds });
-                          if (res?.ok) setSelectedTxIds([]);
-                        }}
-                        className="px-3.5 py-1.5 bg-[#0b2447] disabled:opacity-50 text-white font-semibold rounded-lg"
-                      >
-                        Masukkan ({selectedTxIds.length}) ke GU
-                      </button>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                    {unassignedApbn.map((t) => (
-                      <label
-                        key={t.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
-                      >
-                        <div className="flex items-center space-x-2.5">
-                          <input
-                            type="checkbox"
-                            checked={selectedTxIds.includes(t.id)}
-                            onChange={(e) =>
-                              setSelectedTxIds((prev) =>
-                                e.target.checked ? [...prev, t.id] : prev.filter((id) => id !== t.id)
-                              )
-                            }
-                          />
-                          <span className="font-mono font-bold text-[#0b2447]">{t.bkuNo}</span>
-                          <span>{t.description}</span>
-                        </div>
-                        <span className="font-bold tabular-nums">{formatRupiah(t.amount)}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
             </>
           )}
 
           {sub === 'belanja' && (
             <div className="space-y-3">
+              <TransactionDateFilterBar
+                value={dateFilter}
+                onChange={setDateFilter}
+                activeYear={activeYear}
+                matchedCount={filteredApbnTxs.length}
+                matchedTotal={filteredApbnTotal}
+              />
+
               {/* Mobile Cards */}
               <div className="md:hidden space-y-2.5">
                 {filteredApbnTxs.length === 0 ? (

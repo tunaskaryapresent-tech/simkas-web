@@ -15,6 +15,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
+import { getDefaultRangeForYear, matchesDateFilter, type DateFilterMode } from '@/lib/date-filter';
 import type { AppDataPayload, DashboardStatsPayload } from '@/lib/types';
 
 interface Props {
@@ -22,7 +23,10 @@ interface Props {
   stats: DashboardStatsPayload;
   activeYear: string;
   period: string;
+  dateFrom: string;
+  dateTo: string;
   onPeriodChange: (p: string) => void;
+  onDateRangeChange: (from: string, to: string) => void;
   onRefresh: () => void;
   onGoToTransactions: () => void;
 }
@@ -32,7 +36,10 @@ export function DashboardPage({
   stats,
   activeYear,
   period,
+  dateFrom,
+  dateTo,
   onPeriodChange,
+  onDateRangeChange,
   onRefresh,
   onGoToTransactions,
 }: Props) {
@@ -46,7 +53,20 @@ export function DashboardPage({
   const pctCq = stats.paguCq > 0 ? ((stats.realisasiCq / stats.paguCq) * 100).toFixed(1) : '0.0';
 
   const recentTxs = appData.transactions
-    .filter((t) => String(t.tahun) === String(activeYear))
+    .filter((t) => {
+      if (String(t.tahun) !== String(activeYear)) return false;
+      if (period === 'ytd' || period === 'this_month' || period === 'last_month' || period === 'range') {
+        return matchesDateFilter(
+          t.bkuDate,
+          { mode: period as DateFilterMode, dateFrom, dateTo },
+          activeYear
+        );
+      }
+      if (period === 'month') {
+        return matchesDateFilter(t.bkuDate, { mode: 'this_month', dateFrom: '', dateTo: '' }, activeYear);
+      }
+      return true;
+    })
     .slice()
     .reverse()
     .slice(0, 6);
@@ -104,17 +124,46 @@ export function DashboardPage({
             Ikhtisar Pagu &amp; Realisasi APBN, Dana Hibah, Program PMK (WA &amp; CQ), dan Posisi Kas.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={period}
-            onChange={(e) => onPeriodChange(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (next === 'range' && !dateFrom && !dateTo) {
+                const def = getDefaultRangeForYear(activeYear);
+                onDateRangeChange(def.dateFrom, def.dateTo);
+              }
+              onPeriodChange(next);
+            }}
             className="flex-1 sm:flex-none text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0d4a94]/30"
           >
             <option value="all">Sepanjang Tahun</option>
+            <option value="ytd">Sampai Bulan Ini</option>
+            <option value="this_month">Bulan Ini</option>
+            <option value="last_month">Bulan Lalu</option>
             <option value="quarter">Triwulan Ini</option>
-            <option value="month">Bulan Berjalan</option>
             <option value="week">Minggu Ini</option>
+            <option value="range">Range Tanggal</option>
           </select>
+          {period === 'range' && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <input
+                type="date"
+                aria-label="Dari Tanggal"
+                value={dateFrom}
+                onChange={(e) => onDateRangeChange(e.target.value, dateTo)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
+              />
+              <span className="text-slate-400">s.d.</span>
+              <input
+                type="date"
+                aria-label="Sampai Tanggal"
+                value={dateTo}
+                onChange={(e) => onDateRangeChange(dateFrom, e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
+              />
+            </div>
+          )}
           <button
             onClick={onRefresh}
             className="p-2 bg-slate-50 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-100 transition"

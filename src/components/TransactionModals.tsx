@@ -123,8 +123,14 @@ export function TransactionFormModal({
       d.kodeProgram === kodeProgram
   );
   const availableGus = appData.guList.filter(
-    (g) => String(g.tahun) === String(activeYear) && g.status !== 'Disahkan SAKTI' && g.status !== 'SP2D Cair'
+    (g) =>
+      String(g.tahun) === String(activeYear) &&
+      g.status !== 'Diajukan' &&
+      g.status !== 'Disahkan SAKTI' &&
+      g.status !== 'SP2D Cair'
   );
+  const AUTO_GU_LIMIT = 10_000_000;
+  const selectedBank = availableReks.find((r) => r.noRekening === noRekening) || null;
 
   // Live monitoring serapan >= 80% / > 100%
   const selectedDipa =
@@ -145,6 +151,29 @@ export function TransactionFormModal({
   const projectedPct =
     selectedDipa && selectedDipa.paguAkhir > 0 ? (projectedRealization / selectedDipa.paguAkhir) * 100 : 0;
   const projectedRemaining = selectedDipa ? selectedDipa.paguAkhir - projectedRealization : 0;
+
+  // Pratinjau siklus GU otomatis (per Rp 10 juta)
+  const autoGuPreview = (() => {
+    if (effectiveSumber !== 'APBN' || mekanismeBayar !== 'UP/GUP') return null;
+    if (editTx && editTx.noGu) {
+      return { label: `${editTx.noGu} (Siklus tercatat)`, willRollOver: false };
+    }
+    const matchingOpen = availableGus.find(
+      (g) => g.totalNilai === 0 || g.totalNilai + inputAmountNum <= AUTO_GU_LIMIT
+    );
+    if (matchingOpen) {
+      return {
+        label: `Otomatis masuk ${matchingOpen.noGu} (${formatRupiah(matchingOpen.totalNilai + inputAmountNum)} / Rp 10 jt)`,
+        willRollOver: false,
+      };
+    }
+    const yearGusCount = appData.guList.filter((g) => String(g.tahun) === String(activeYear)).length;
+    const nextLabel = `GU-${String(yearGusCount + 1).padStart(2, '0')}`;
+    return {
+      label: `Otomatis buka siklus baru ${nextLabel} (per Rp 10 jt)`,
+      willRollOver: true,
+    };
+  })();
 
   async function handleFileUpload(file: File) {
     setUploading(true);
@@ -199,7 +228,7 @@ export function TransactionFormModal({
           kodeProgram,
           accountCode,
           kodeKegiatan,
-          noGu: effectiveSumber === 'APBN' && mekanismeBayar === 'UP/GUP' ? noGu : '',
+          noGu: effectiveSumber === 'APBN' && mekanismeBayar === 'UP/GUP' ? (editTx ? noGu : '') : '',
           mekanismeBayar,
           proofType,
           description,
@@ -356,7 +385,14 @@ export function TransactionFormModal({
               <select
                 required
                 value={accountCode}
-                onChange={(e) => setAccountCode(e.target.value)}
+                onChange={(e) => {
+                  const code = e.target.value;
+                  setAccountCode(code);
+                  const matched = availableDipas.find((d) => d.code === code);
+                  if (matched?.kodeKegiatan) {
+                    setKodeKegiatan(matched.kodeKegiatan);
+                  }
+                }}
                 className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg"
               >
                 <option value="">-- Pilih Kode Akun --</option>
@@ -434,20 +470,23 @@ export function TransactionFormModal({
             </div>
             {effectiveSumber === 'APBN' && (
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Nomor GU / Siklus</label>
-                <select
-                  value={noGu}
-                  onChange={(e) => setNoGu(e.target.value)}
-                  disabled={mekanismeBayar !== 'UP/GUP'}
-                  className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                <label className="block font-semibold text-slate-700 mb-1">Siklus GU (Otomatis / Rp 10 Juta)</label>
+                <div
+                  className={`h-10 px-3 rounded-lg border flex items-center text-[11px] font-semibold truncate ${
+                    mekanismeBayar !== 'UP/GUP'
+                      ? 'bg-slate-100 border-slate-200 text-slate-500'
+                      : autoGuPreview?.willRollOver
+                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      : 'bg-blue-50 border-blue-200 text-[#0b2447]'
+                  }`}
+                  title={mekanismeBayar !== 'UP/GUP' ? `Mekanisme ${mekanismeBayar} tidak masuk GU` : autoGuPreview?.label}
                 >
-                  <option value="">-- Belum Masuk GU --</option>
-                  {availableGus.map((g) => (
-                    <option key={g.id} value={g.noGu}>
-                      {g.noGu} ({g.status})
-                    </option>
-                  ))}
-                </select>
+                  <span className="truncate">
+                    {mekanismeBayar !== 'UP/GUP'
+                      ? `Non-GU (${mekanismeBayar})`
+                      : autoGuPreview?.label || 'Otomatis masuk siklus aktif'}
+                  </span>
+                </div>
               </div>
             )}
             <div>
@@ -559,8 +598,22 @@ export function TransactionFormModal({
               </div>
               <div className="flex flex-wrap justify-between gap-2 text-[10px] opacity-85 tabular-nums">
                 <span>Pagu Akhir: {formatRupiah(selectedDipa.paguAkhir)}</span>
+                <span>Sisa Pagu Sekarang: {formatRupiah(selectedDipa.remaining)}</span>
                 <span>Realisasi Proyeksi: {formatRupiah(projectedRealization)}</span>
               </div>
+              {selectedBank && (
+                <div className="pt-1.5 border-t border-black/5 flex flex-wrap justify-between gap-2 text-[10px] text-slate-600 tabular-nums">
+                  <span>Saldo Bank ({selectedBank.namaBank}): {formatRupiah(selectedBank.saldoAkhir)}</span>
+                  <span className="font-semibold text-[#0b2447]">
+                    Saldo Bank Setelah Transaksi:{' '}
+                    {formatRupiah(
+                      selectedBank.saldoAkhir +
+                        (editTx && editTx.noRekening === selectedBank.noRekening ? editTx.amount : 0) -
+                        inputAmountNum
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           )}
 

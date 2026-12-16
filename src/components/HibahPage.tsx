@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { CheckCircle2, Paperclip, PlusCircle, Printer, Send, Upload } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
+import { matchesDateFilter, type DateFilterValue } from '@/lib/date-filter';
+import { TransactionDateFilterBar } from './TransactionDateFilterBar';
 import { KwitansiPrintModal, TransactionFormModal } from './TransactionModals';
 import type { AppDataPayload, SessionUser, TransactionItem } from '@/lib/types';
 
@@ -18,6 +20,8 @@ export function HibahPage({ appData, activeYear, user, onRefresh, showBanner }: 
   const [sub, setSub] = useState<'transaksi' | 'sp2hl' | 'saldo'>('transaksi');
   const [statusFilter, setStatusFilter] = useState<'BELUM' | 'SUDAH' | 'ALL'>('BELUM');
   const [rekFilter, setRekFilter] = useState('ALL');
+  const [searchTx, setSearchTx] = useState('');
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: 'all', dateFrom: '', dateTo: '' });
   const [catatanSp2hl, setCatatanSp2hl] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -46,8 +50,14 @@ export function HibahPage({ appData, activeYear, user, onRefresh, showBanner }: 
     if (statusFilter === 'BELUM' && t.noSphl) return false;
     if (statusFilter === 'SUDAH' && !t.noSphl) return false;
     if (rekFilter !== 'ALL' && t.noRekening !== rekFilter) return false;
+    if (!matchesDateFilter(t.bkuDate, dateFilter, activeYear)) return false;
+    const q = searchTx.trim().toLowerCase();
+    if (q && !`${t.bkuNo} ${t.description} ${t.accountCode} ${t.recipient} ${t.noSphl}`.toLowerCase().includes(q)) {
+      return false;
+    }
     return true;
   });
+  const visibleTxsTotal = visibleTxs.reduce((acc, t) => acc + t.amount, 0);
 
   async function callSphl(body: Record<string, unknown>) {
     setSaving(true);
@@ -262,19 +272,35 @@ export function HibahPage({ appData, activeYear, user, onRefresh, showBanner }: 
                     Semua ({hibahTxs.length})
                   </button>
                 </div>
-                <select
-                  value={rekFilter}
-                  onChange={(e) => setRekFilter(e.target.value)}
-                  className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-[#0b2447]"
-                >
-                  <option value="ALL">Semua Rekening Hibah</option>
-                  {rekHibah.map((r) => (
-                    <option key={r.id} value={r.noRekening}>
-                      {r.noRekening} — {r.namaRekening}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={searchTx}
+                    onChange={(e) => setSearchTx(e.target.value)}
+                    placeholder="Cari BKU / akun / uraian..."
+                    className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs w-full sm:w-48 focus:outline-none focus:ring-2 focus:ring-[#0d4a94]/25"
+                  />
+                  <select
+                    value={rekFilter}
+                    onChange={(e) => setRekFilter(e.target.value)}
+                    className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold text-[#0b2447]"
+                  >
+                    <option value="ALL">Semua Rekening Hibah</option>
+                    {rekHibah.map((r) => (
+                      <option key={r.id} value={r.noRekening}>
+                        {r.noRekening} — {r.namaRekening}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              <TransactionDateFilterBar
+                value={dateFilter}
+                onChange={setDateFilter}
+                activeYear={activeYear}
+                matchedCount={visibleTxs.length}
+                matchedTotal={visibleTxsTotal}
+              />
 
               {/* Mobile Cards */}
               <div className="md:hidden space-y-2.5">

@@ -4,6 +4,14 @@ import { useState } from 'react';
 import { ChevronDown, FileSpreadsheet, Printer, SlidersHorizontal } from 'lucide-react';
 import { formatRupiah } from '@/lib/format';
 import { downloadExcelWorkbook } from '@/lib/excel';
+import {
+  describeDateFilter,
+  getDefaultRangeForYear,
+  matchesDateFilter,
+  type DateFilterMode,
+  type DateFilterValue,
+} from '@/lib/date-filter';
+import { TransactionDateFilterBar } from './TransactionDateFilterBar';
 import { PrintOfficialHeader, PrintSignatureBlock } from './PrintOfficial';
 import { LaporanVerifikasiBuktiView, RegisterPemeriksaanKasView } from './OfficialReports';
 import type { AppDataPayload } from '@/lib/types';
@@ -54,7 +62,11 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
     'lra' | 'registerkas' | 'verifikasi' | 'program' | 'sumber' | 'transaksi' | 'gu' | 'hibah' | 'posisikas'
   >('lra');
   const [lapTahun, setLapTahun] = useState(activeYear);
-  const [bulan, setBulan] = useState('all');
+  const [periodeKey, setPeriodeKey] = useState<string>('all'); // 'all' | 'ytd' | 'this_month' | 'last_month' | 'range' | '01'..'12'
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [bookDateFilter, setBookDateFilter] = useState<DateFilterValue>({ mode: 'all', dateFrom: '', dateTo: '' });
+  const [bookSumber, setBookSumber] = useState<'all' | 'APBN' | 'HIBAH'>('all');
   const [sumber, setSumber] = useState('all');
   const [program, setProgram] = useState('all');
   const [akun, setAkun] = useState('all');
@@ -62,26 +74,81 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
 
   const effectiveYear = mode === 'laporan' ? lapTahun : activeYear;
 
+  const lapDateFilter: DateFilterValue = (() => {
+    if (periodeKey === 'all' || periodeKey === 'ytd' || periodeKey === 'this_month' || periodeKey === 'last_month' || periodeKey === 'range') {
+      return { mode: periodeKey as DateFilterMode, dateFrom, dateTo };
+    }
+    return { mode: 'month', month: periodeKey, dateFrom: '', dateTo: '' };
+  })();
+
+  const activeDateFilter = mode === 'pembukuan' ? bookDateFilter : lapDateFilter;
+  const effectiveSumber = mode === 'pembukuan' ? bookSumber : sumber;
+
   const txs = appData.transactions.filter((t) => {
     if (effectiveYear !== 'all' && String(t.tahun) !== String(effectiveYear)) return false;
-    if (bulan !== 'all' && t.bkuDate.substring(5, 7) !== bulan) return false;
-    if (sumber !== 'all' && t.sumberDana !== sumber) return false;
-    if (program !== 'all' && t.kodeProgram !== program) return false;
-    if (akun !== 'all' && t.accountCode !== akun) return false;
+    if (!matchesDateFilter(t.bkuDate, activeDateFilter, effectiveYear)) return false;
+    if (effectiveSumber !== 'all' && t.sumberDana !== effectiveSumber) return false;
+    if (mode === 'laporan' && program !== 'all' && t.kodeProgram !== program) return false;
+    if (mode === 'laporan' && akun !== 'all' && t.accountCode !== akun) return false;
     return true;
   });
 
-  const dipas = appData.dipa.filter((d) => {
-    if (effectiveYear !== 'all' && String(d.tahun) !== String(effectiveYear)) return false;
-    if (sumber !== 'all' && d.sumberDana !== sumber) return false;
-    if (program !== 'all' && d.kodeProgram !== program) return false;
-    if (akun !== 'all' && d.code !== akun) return false;
+  // Hitung realisasi per akun sesuai periode terpilih jika filter tanggal aktif
+  const filteredRealByAccount = (() => {
+    const byBase: Record<string, number> = {};
+    const byKeg: Record<string, number> = {};
+    for (const t of txs) {
+      if (t.jenisTransaksi !== 'Kas Keluar') continue;
+      const baseKey = `${t.accountCode}__${t.tahun}__${t.sumberDana}__${t.kodeProgram}`;
+      byBase[baseKey] = (byBase[baseKey] || 0) + t.amount;
+      if (t.kodeKegiatan) {
+        byKeg[`${baseKey}__${t.kodeKegiatan}`] = (byKeg[`${baseKey}__${t.kodeKegiatan}`] || 0) + t.amount;
+      }
+    }
+    return { byBase, byKeg };
+  })();
+
+  const dipaCountByBase: Record<string, number> = {};
+  for (const d of appData.dipa) {
+    const k = `${d.code}__${d.tahun}__${d.sumberDana}__${d.kodeProgram}`;
+    dipaCountByBase[k] = (dipaCountByBase[k] || 0) + 1;
+  }
+
+  const dipas = appData.dipa
+    .filter((d) => {
+      if (effectiveYear !== 'all' && String(d.tahun) !== String(effectiveYear)) return false;
+      if (sumber !== 'all' && d.sumberDana !== sumber) return false;
+      if (program !== 'all' && d.kodeProgram !== program) return false;
+      if (akun !== 'all' && d.code !== akun) return false;
+      return true;
+    })
+    .map((d) => {
+      if (activeDateFilter.mode === 'all') return d;
+      const baseKey = `${d.code}__${d.tahun}__${d.sumberDana}__${d.kodeProgram}`;
+      const real =
+        d.kodeKegiatan && (dipaCountByBase[baseKey] || 0) > 1
+          ? filteredRealByAccount.byKeg[`${baseKey}__${d.kodeKegiatan}`] || 0
+          : filteredRealByAccount.byBase[baseKey] || 0;
+      return {
+        ...d,
+        realization: real,
+        remaining: d.paguAkhir - real,
+      };
+    });
+
+  const gus = appData.guList.filter((g) => {
+    if (effectiveYear !== 'all' && String(g.tahun) !== String(effectiveYear)) return false;
+    if (activeDateFilter.mode !== 'all' && !matchesDateFilter(g.tanggalBuat, activeDateFilter, effectiveYear)) return false;
     return true;
   });
-
-  const gus = appData.guList.filter((g) => effectiveYear === 'all' || String(g.tahun) === String(effectiveYear));
-  const sphls = appData.sphlList.filter((s) => effectiveYear === 'all' || String(s.tahun) === String(effectiveYear));
+  const sphls = appData.sphlList.filter((s) => {
+    if (effectiveYear !== 'all' && String(s.tahun) !== String(effectiveYear)) return false;
+    if (activeDateFilter.mode !== 'all' && !matchesDateFilter(s.tanggalBuat, activeDateFilter, effectiveYear)) return false;
+    return true;
+  });
   const taxTxs = txs.filter((t) => t.pajak > 0);
+  const totalTxAmount = txs.reduce((acc, t) => acc + t.amount, 0);
+  const activePeriodLabel = describeDateFilter(activeDateFilter, effectiveYear);
 
   function exportPembukuanXlsx() {
     let running = 0;
@@ -201,32 +268,51 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
           </div>
         </div>
 
-        <div className="no-print flex overflow-x-auto no-scrollbar gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
-          {([
-            ['bku', 'Buku Kas Umum'],
-            ['pajak', 'Buku Pembantu Pajak'],
-            ['jurnal', 'Jurnal Umum'],
-            ['bukubesar', 'Buku Besar'],
-          ] as const).map(([k, l]) => (
-            <button
-              key={k}
-              onClick={() => setBookSub(k)}
-              className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
-                bookSub === k
-                  ? 'simkas-subtab-btn-active font-semibold text-white'
-                  : 'font-medium text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {l}
-            </button>
-          ))}
+        <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm text-xs">
+          <div className="flex overflow-x-auto no-scrollbar gap-1.5">
+            {([
+              ['bku', 'Buku Kas Umum'],
+              ['pajak', 'Buku Pembantu Pajak'],
+              ['jurnal', 'Jurnal Umum'],
+              ['bukubesar', 'Buku Besar'],
+            ] as const).map(([k, l]) => (
+              <button
+                key={k}
+                onClick={() => setBookSub(k)}
+                className={`simkas-subtab-btn shrink-0 px-3 py-2 ${
+                  bookSub === k
+                    ? 'simkas-subtab-btn-active font-semibold text-white'
+                    : 'font-medium text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <select
+            value={bookSumber}
+            onChange={(e) => setBookSumber(e.target.value as 'all' | 'APBN' | 'HIBAH')}
+            className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-[#0b2447] text-xs shrink-0"
+          >
+            <option value="all">Semua Sumber Dana</option>
+            <option value="APBN">Khusus APBN</option>
+            <option value="HIBAH">Khusus HIBAH</option>
+          </select>
         </div>
+
+        <TransactionDateFilterBar
+          value={bookDateFilter}
+          onChange={setBookDateFilter}
+          activeYear={activeYear}
+          matchedCount={txs.length}
+          matchedTotal={totalTxAmount}
+        />
 
         <div className="bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm text-xs overflow-x-auto print:border-0 print:shadow-none print:p-0">
           <PrintOfficialHeader
             satker={appData.satker}
             title={BOOK_TITLES[bookSub]}
-            subtitle={`Tahun Anggaran ${activeYear}`}
+            subtitle={`Tahun Anggaran ${activeYear} • Periode: ${activePeriodLabel}${bookSumber !== 'all' ? ` • ${bookSumber}` : ''}`}
           />
 
           {bookSub === 'bku' && (
@@ -390,10 +476,10 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
 
   const years = appData.years.length ? appData.years.map((y) => y.tahun) : ['2027'];
   const uniqueAccounts = Array.from(new Map(appData.dipa.map((d) => [d.code, d])).values());
-  const selectedMonthLabel = bulan === 'all' ? 'Semua Bulan' : MONTHS.find(([m]) => m === bulan)?.[1] || bulan;
+  const selectedMonthLabel = activePeriodLabel;
   const activeFilterCount = [
     lapTahun !== activeYear,
-    bulan !== 'all',
+    periodeKey !== 'all',
     sumber !== 'all',
     program !== 'all',
     akun !== 'all',
@@ -462,18 +548,32 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
             </select>
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Periode Bulan</label>
+            <label className="block font-semibold text-slate-600 mb-1">Periode Tanggal / Bulan</label>
             <select
-              value={bulan}
-              onChange={(e) => setBulan(e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
+              value={periodeKey}
+              onChange={(e) => {
+                const next = e.target.value;
+                setPeriodeKey(next);
+                if (next === 'range' && !dateFrom && !dateTo) {
+                  const def = getDefaultRangeForYear(effectiveYear);
+                  setDateFrom(def.dateFrom);
+                  setDateTo(def.dateTo);
+                }
+              }}
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-[#0b2447]"
             >
-              <option value="all">Semua Bulan</option>
-              {MONTHS.map(([val, label]) => (
-                <option key={val} value={val}>
-                  {label}
-                </option>
-              ))}
+              <option value="all">Semua Periode</option>
+              <option value="ytd">Sampai Bulan Ini</option>
+              <option value="this_month">Bulan Ini</option>
+              <option value="last_month">Bulan Lalu</option>
+              <option value="range">Range Tanggal (Dari – Sampai)</option>
+              <optgroup label="Per Bulan Spesifik">
+                {MONTHS.map(([val, label]) => (
+                  <option key={val} value={val}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </div>
           <div>
@@ -515,6 +615,31 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
               ))}
             </select>
           </div>
+          {periodeKey === 'range' && (
+            <div className="col-span-2 sm:col-span-3 lg:col-span-5 pt-2.5 border-t border-slate-200 flex flex-wrap items-end gap-3">
+              <div className="flex-1 min-w-[140px] max-w-[200px]">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
+                />
+              </div>
+              <div className="flex-1 min-w-[140px] max-w-[200px]">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
+                />
+              </div>
+              <div className="text-[11px] text-slate-500 pb-1.5">
+                Menampilkan <strong>{txs.length} transaksi</strong> ({formatRupiah(totalTxAmount)}) pada rentang terpilih.
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -693,6 +818,16 @@ export function PembukuanLaporanPage({ mode, appData, activeYear, onRefresh, sho
                 ))
               )}
             </tbody>
+            {txs.length > 0 && (
+              <tfoot>
+                <tr className="bg-slate-100 font-extrabold text-[#0b2447] border-t-2 border-slate-300">
+                  <td colSpan={5} className="py-2.5 px-3">
+                    TOTAL TRANSAKSI ({txs.length} transaksi • {selectedMonthLabel})
+                  </td>
+                  <td className="py-2.5 px-3 text-right tabular-nums">{formatRupiah(totalTxAmount)}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         )}
 

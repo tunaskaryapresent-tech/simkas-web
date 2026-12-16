@@ -8,7 +8,9 @@ import {
   formatServerRp,
   getBatasSekaliGuForYear,
   inferProgramCode,
+  isGuLockedStatus,
   recalculateGuAndSphlTotals,
+  resolveAutoGuForTransaction,
 } from '@/lib/pmk';
 import { sendSimkasAlert } from '@/lib/mailer';
 
@@ -147,7 +149,7 @@ export async function POST(req: NextRequest) {
     const jenisTransaksi = String(payload.jenisTransaksi || 'Kas Keluar').trim() || 'Kas Keluar';
     const sumberDana = String(payload.sumberDana || 'APBN').toUpperCase();
     const noRekening = String(payload.noRekening || '').trim();
-    const noGu = String(payload.noGu || '').trim();
+    let noGu = String(payload.noGu || '').trim();
     const noSphl = String(payload.noSphl || '').trim();
     const lampiran = String(payload.lampiran || '').trim();
     const pajak = parseFloat(String(payload.pajak)) || 0;
@@ -200,41 +202,46 @@ export async function POST(req: NextRequest) {
       });
     }
     if (noGu && (mekanismeBayar === 'LS' || mekanismeBayar === 'TUP')) {
-      return NextResponse.json({
-        ok: false,
-        message: `Aturan PMK 62/2023: Transaksi mekanisme ${mekanismeBayar} tidak boleh digabungkan ke dalam siklus GUP!`,
-      });
+      noGu = '';
     }
 
-    if (noGu && jenisTransaksi === 'Kas Keluar') {
-      const guBatch = await prisma.gupBatch.findUnique({ where: { noGu } });
-      if (guBatch && (guBatch.status === 'Disahkan SAKTI' || guBatch.status === 'SP2D Cair')) {
-        return NextResponse.json({
-          ok: false,
-          message: `Nomor GU ${noGu} sudah berstatus "${guBatch.status}" dan dikunci. Silakan gunakan siklus GU berikutnya!`,
-        });
-      }
-      const batasGu = await getBatasSekaliGuForYear(tahun);
-      if (batasGu > 0) {
-        const guTxs = await prisma.transaction.findMany({
-          where: { tahun, noGu, jenisTransaksi: 'Kas Keluar' },
-          select: { id: true, amount: true },
-        });
-        let currentGuTotal = 0;
-        let isAlreadyInThisGu = false;
-        for (const t of guTxs) {
-          if (id && t.id === id) {
-            isAlreadyInThisGu = true;
-            continue;
-          }
-          currentGuTotal += t.amount;
-        }
-        if (!isAlreadyInThisGu && currentGuTotal >= batasGu) {
-          return NextResponse.json({
-            ok: false,
-            message: `Batas GU Tercapai (${formatServerRp(batasGu)}) pada ${noGu} — Lanjut Pengesahan ke SAKTI. Silakan tandai Disahkan SAKTI & buka siklus GU berikutnya!`,
+    let autoGuInfo: { noGu: string; siklusKe: number; createdNew: boolean; rolledOverFrom?: string } | null = null;
+
+    // Otomatis kelola siklus GU per Rp 10.000.000 untuk seluruh belanja APBN bermekanisme UP/GUP
+    if (sumberDana === 'APBN' && mekanismeBayar === 'UP/GUP' && jenisTransaksi === 'Kas Keluar') {
+      let needAutoResolve = !noGu;
+      if (noGu) {
+        const guBatch = await prisma.gupBatch.findUnique({ where: { noGu } });
+        if (guBatch && isGuLockedStatus(guBatch.status)) {
+          needAutoResolve = true;
+        } else if (guBatch) {
+          const batasGu = await getBatasSekaliGuForYear(tahun);
+          const agg = await prisma.transaction.aggregate({
+            where: {
+              noGu,
+              jenisTransaksi: 'Kas Keluar',
+              ...(id ? { id: { not: id } } : {}),
+            },
+            _sum: { amount: true },
           });
+          const currTotal = agg._sum.amount || 0;
+          if (currTotal > 0 && currTotal + amount > batasGu) {
+            needAutoResolve = true;
+          }
         }
+      }
+
+      if (needAutoResolve) {
+        autoGuInfo = await resolveAutoGuForTransaction({
+          tahun,
+          bkuDate,
+          amount,
+          kodeProgram: kodeProgram || 'WA & CQ',
+          noRekening,
+          userEmail,
+          excludeTxId: id,
+        });
+        noGu = autoGuInfo.noGu;
       }
     }
 
@@ -392,7 +399,18 @@ export async function POST(req: NextRequest) {
       if (noGu && sumberDana === 'APBN') {
         await ensureGuBatchExists(noGu, tahun, bkuDate, kodeProgram, noRekening, userEmail);
       }
-      await recalculateGuAndSphlTotals(noGu || oldTx.noGu, noSphl || oldTx.noSphl);
+      if (oldTx.noGu && oldTx.noGu !== noGu) {
+        await recalculateGuAndSphlTotals(oldTx.noGu, '');
+      }
+      await recalculateGuAndSphlTotals(noGu, noSphl || oldTx.noSphl);
+      const [dipaAfter, realAfter] = await Promise.all([
+        prisma.dipa.findMany({ where: { code: accountCode, tahun, sumberDana, kodeProgram } }),
+        prisma.transaction.aggregate({
+          where: { accountCode, tahun, sumberDana, kodeProgram, jenisTransaksi: 'Kas Keluar' },
+          _sum: { amount: true },
+        }),
+      ]);
+      const sisaPaguAfter = dipaAfter.reduce((s, d) => s + d.paguAkhir, 0) - (realAfter._sum.amount || 0);
       await appendAuditLog(userEmail, userEmail, 'Koreksi Transaksi', 'Transaksi Kas', `${bkuNo} [${sumberDana}-${kodeProgram}] (${formatServerRp(amount)})`);
       await triggerTransactionNotifications({
         tahun,
@@ -408,7 +426,10 @@ export async function POST(req: NextRequest) {
         submitForVerification,
         userEmail,
       });
-      return NextResponse.json({ ok: true, message: 'Transaksi berhasil diperbarui dan riwayat koreksi tercatat!' });
+      return NextResponse.json({
+        ok: true,
+        message: `Transaksi berhasil diperbarui${noGu ? ` (${noGu})` : ''}! Sisa pagu akun ${accountCode}: ${formatServerRp(sisaPaguAfter)}.`,
+      });
     } else {
       await prisma.transaction.create({
         data: {
@@ -441,7 +462,15 @@ export async function POST(req: NextRequest) {
         await ensureGuBatchExists(noGu, tahun, bkuDate, kodeProgram, noRekening, userEmail);
       }
       await recalculateGuAndSphlTotals(noGu, noSphl);
-      await appendAuditLog(userEmail, userEmail, 'Simpan Transaksi Baru', 'Transaksi Kas', `${bkuNo} - ${sumberDana}/${kodeProgram} - ${formatServerRp(amount)}`);
+      const [dipaAfter, realAfter] = await Promise.all([
+        prisma.dipa.findMany({ where: { code: accountCode, tahun, sumberDana, kodeProgram } }),
+        prisma.transaction.aggregate({
+          where: { accountCode, tahun, sumberDana, kodeProgram, jenisTransaksi: 'Kas Keluar' },
+          _sum: { amount: true },
+        }),
+      ]);
+      const sisaPaguAfter = dipaAfter.reduce((s, d) => s + d.paguAkhir, 0) - (realAfter._sum.amount || 0);
+      await appendAuditLog(userEmail, userEmail, 'Simpan Transaksi Baru', 'Transaksi Kas', `${bkuNo} - ${sumberDana}/${kodeProgram} - ${formatServerRp(amount)}${noGu ? ` (${noGu})` : ''}`);
       await triggerTransactionNotifications({
         tahun,
         sumberDana,
@@ -456,9 +485,16 @@ export async function POST(req: NextRequest) {
         submitForVerification,
         userEmail,
       });
+      const guNote = noGu
+        ? autoGuInfo?.createdNew
+          ? ` Otomatis membuka siklus baru ${noGu} (per Rp 10 juta).`
+          : ` Otomatis masuk ke ${noGu}.`
+        : '';
       return NextResponse.json({
         ok: true,
-        message: submitForVerification ? 'Transaksi disimpan dan diajukan untuk verifikasi!' : 'Transaksi kas berhasil disimpan!',
+        message: `${
+          submitForVerification ? 'Transaksi disimpan & diajukan verifikasi.' : 'Transaksi berhasil disimpan.'
+        }${guNote} Sisa pagu akun ${accountCode}: ${formatServerRp(sisaPaguAfter)}.`,
       });
     }
   } catch (error) {

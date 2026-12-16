@@ -47,11 +47,138 @@ export function parseRkbNumber(val: unknown): number {
   return Number.isNaN(num) ? 0 : num;
 }
 
-export async function getBatasSekaliGuForYear(tahun: string): Promise<number> {
-  const tahunStr = String(tahun || '').trim();
-  const rec = await prisma.masterTahun.findUnique({ where: { tahun: tahunStr } });
-  if (rec) return rec.batasSekaliGu || 0;
-  return tahunStr === '2026' ? 6000000 : 0;
+export const DEFAULT_BATAS_SEKALI_GU = 10_000_000; // Standar otomatis Rp 10.000.000 per siklus GU
+
+export function isGuLockedStatus(status: string): boolean {
+  const s = String(status || '').trim();
+  return s === 'Diajukan' || s === 'Disahkan SAKTI' || s === 'SP2D Cair';
+}
+
+export async function getBatasSekaliGuForYear(_tahun: string): Promise<number> {
+  return DEFAULT_BATAS_SEKALI_GU;
+}
+
+export async function createNextGuCycle(params: {
+  tahun: string;
+  tanggalBuat?: string;
+  kodeProgram?: string;
+  noRekening?: string;
+  userEmail?: string;
+  fromNoGu?: string;
+}): Promise<{ noGu: string; siklusKe: number }> {
+  const allGus = await prisma.gupBatch.findMany({ orderBy: [{ siklusKe: 'asc' }, { id: 'asc' }] });
+  const existingNos = new Set(allGus.map((g) => g.noGu.toLowerCase()));
+
+  let maxNumInYear = 0;
+  let maxSiklusInYear = 0;
+  let yearCount = 0;
+  for (const g of allGus) {
+    if (String(g.tahun) === String(params.tahun)) {
+      yearCount++;
+      if (g.siklusKe > maxSiklusInYear) maxSiklusInYear = g.siklusKe;
+      const m = g.noGu.match(/^GU-(\d+)$/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxNumInYear) maxNumInYear = n;
+      }
+    }
+  }
+
+  const nextSiklus = Math.max(maxSiklusInYear, yearCount) + 1;
+  let nextNum = Math.max(maxNumInYear + 1, nextSiklus, 1);
+  let nextNoGu = `GU-${String(nextNum).padStart(2, '0')}`;
+  while (existingNos.has(nextNoGu.toLowerCase())) {
+    nextNum++;
+    nextNoGu = `GU-${String(nextNum).padStart(2, '0')}`;
+  }
+
+  const tanggalBuat = params.tanggalBuat || new Date().toISOString().split('T')[0];
+  await prisma.gupBatch.create({
+    data: {
+      noGu: nextNoGu,
+      tahun: String(params.tahun),
+      tanggalBuat,
+      sumberDana: 'APBN',
+      totalNilai: 0,
+      jumlahTransaksi: 0,
+      status: 'Draft',
+      keterangan: params.fromNoGu
+        ? `GUP Siklus ke-${nextSiklus} (Otomatis lanjutan ${params.fromNoGu})`
+        : `GUP Siklus ke-${nextSiklus} (Otomatis per Rp 10 Juta)`,
+      createdBy: params.userEmail || 'system',
+      jenisPengajuan: 'GUP',
+      siklusKe: nextSiklus,
+      kodeProgram: params.kodeProgram || 'WA & CQ',
+      noRekening: params.noRekening || '',
+      nilaiTarget: DEFAULT_BATAS_SEKALI_GU,
+      akunUtama: '',
+    },
+  });
+
+  return { noGu: nextNoGu, siklusKe: nextSiklus };
+}
+
+export async function resolveAutoGuForTransaction(params: {
+  tahun: string;
+  bkuDate: string;
+  amount: number;
+  kodeProgram: string;
+  noRekening: string;
+  userEmail: string;
+  excludeTxId?: number | null;
+}): Promise<{ noGu: string; siklusKe: number; createdNew: boolean; rolledOverFrom?: string }> {
+  const batasGu = DEFAULT_BATAS_SEKALI_GU;
+  const yearGus = await prisma.gupBatch.findMany({
+    where: { tahun: String(params.tahun) },
+    orderBy: [{ siklusKe: 'asc' }, { id: 'asc' }],
+  });
+
+  // Cari siklus yang masih terbuka (bukan Diajukan / Disahkan SAKTI / SP2D Cair)
+  const openGus = yearGus.filter((g) => !isGuLockedStatus(g.status));
+  let rolledOverFrom: string | undefined;
+
+  for (const gu of openGus) {
+    const agg = await prisma.transaction.aggregate({
+      where: {
+        noGu: gu.noGu,
+        jenisTransaksi: 'Kas Keluar',
+        ...(params.excludeTxId ? { id: { not: params.excludeTxId } } : {}),
+      },
+      _sum: { amount: true },
+    });
+    const currentTotal = agg._sum.amount || 0;
+
+    // Jika siklus masih kosong, atau penambahan transaksi masih <= Rp 10.000.000, masukkan ke siklus ini
+    if (currentTotal === 0 || currentTotal + params.amount <= batasGu) {
+      return { noGu: gu.noGu, siklusKe: gu.siklusKe, createdNew: false };
+    }
+
+    // Siklus ini sudah penuh / akan melebihi Rp 10.000.000 -> tandai Siap Diajukan & lanjut cek / buka siklus berikutnya
+    rolledOverFrom = gu.noGu;
+    if (gu.status === 'Draft') {
+      await prisma.gupBatch.update({
+        where: { id: gu.id },
+        data: { status: 'Siap Diajukan' },
+      });
+    }
+  }
+
+  // Semua siklus terbuka sudah penuh atau belum ada siklus aktif -> otomatis buat siklus berikutnya
+  const created = await createNextGuCycle({
+    tahun: params.tahun,
+    tanggalBuat: params.bkuDate,
+    kodeProgram: params.kodeProgram || 'WA & CQ',
+    noRekening: params.noRekening,
+    userEmail: params.userEmail,
+    fromNoGu: rolledOverFrom || yearGus[yearGus.length - 1]?.noGu,
+  });
+
+  return {
+    noGu: created.noGu,
+    siklusKe: created.siklusKe,
+    createdNew: true,
+    rolledOverFrom,
+  };
 }
 
 export async function appendAuditLog(

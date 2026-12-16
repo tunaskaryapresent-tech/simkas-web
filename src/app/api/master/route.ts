@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { appendAuditLog, inferJenisBelanja, inferProgramCode } from '@/lib/pmk';
+import { appendAuditLog, appendCorrectionLog, formatServerRp, inferJenisBelanja, inferProgramCode } from '@/lib/pmk';
 import { sendSimkasAlert } from '@/lib/mailer';
 
 export async function POST(req: NextRequest) {
@@ -79,6 +79,70 @@ export async function POST(req: NextRequest) {
         message: resMail.error
           ? `Gagal mengirim email tes: ${resMail.error}`
           : 'Email tujuan belum diisi atau SMTP belum dikonfigurasi di Vercel.',
+      });
+    }
+
+    if (action === 'updateBankBalance') {
+      const id = parseInt(String(payload.id || 0), 10);
+      if (!id) return NextResponse.json({ ok: false, message: 'ID rekening tidak valid.' });
+      const existing = await prisma.masterRekening.findUnique({ where: { id } });
+      if (!existing) return NextResponse.json({ ok: false, message: 'Rekening bank tidak ditemukan.' });
+
+      const mode = String(payload.mode || 'saldoAkhir'); // 'saldoAkhir' | 'saldoAwal'
+      const rawAmount = parseFloat(String(payload.amount ?? 0));
+      if (Number.isNaN(rawAmount)) {
+        return NextResponse.json({ ok: false, message: 'Nominal saldo kas bank harus berupa angka valid.' });
+      }
+      const reason = String(payload.reason || 'Penyesuaian Saldo Kas Bank').trim() || 'Penyesuaian Saldo Kas Bank';
+
+      const bankTxs = await prisma.transaction.findMany({
+        where: { noRekening: existing.noRekening },
+        select: { jenisTransaksi: true, amount: true },
+      });
+      const mutasiNet = bankTxs.reduce(
+        (acc, t) => acc + (t.jenisTransaksi === 'Kas Masuk' ? t.amount : -t.amount),
+        0
+      );
+
+      const oldSaldoAkhir = existing.saldoAwal + mutasiNet;
+      const newSaldoAwal = mode === 'saldoAkhir' ? rawAmount - mutasiNet : rawAmount;
+      const newSaldoAkhir = newSaldoAwal + mutasiNet;
+
+      const namaBank = payload.namaBank !== undefined ? String(payload.namaBank).trim() || existing.namaBank : existing.namaBank;
+      const namaRekening =
+        payload.namaRekening !== undefined ? String(payload.namaRekening).trim() || existing.namaRekening : existing.namaRekening;
+      const status = payload.status !== undefined ? String(payload.status).trim() || existing.status : existing.status;
+
+      await prisma.masterRekening.update({
+        where: { id },
+        data: {
+          saldoAwal: newSaldoAwal,
+          namaBank,
+          namaRekening,
+          status,
+        },
+      });
+
+      await appendCorrectionLog(
+        existing.noRekening,
+        'Manajemen Rekening',
+        mode === 'saldoAkhir' ? 'Saldo Akhir Kas Bank (Rp)' : 'Saldo Awal Kas Bank (Rp)',
+        mode === 'saldoAkhir' ? oldSaldoAkhir : existing.saldoAwal,
+        mode === 'saldoAkhir' ? newSaldoAkhir : newSaldoAwal,
+        reason,
+        userEmail
+      );
+      await appendAuditLog(
+        userEmail,
+        userEmail,
+        'Edit Saldo Kas Bank',
+        'Manajemen Rekening',
+        `${existing.noRekening} (${namaBank}): Saldo Akhir ${formatServerRp(oldSaldoAkhir)} -> ${formatServerRp(newSaldoAkhir)} (${reason})`
+      );
+
+      return NextResponse.json({
+        ok: true,
+        message: `Saldo kas bank ${existing.noRekening} (${namaBank}) berhasil diperbarui menjadi ${formatServerRp(newSaldoAkhir)}!`,
       });
     }
 

@@ -55,6 +55,8 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   const [mobileMenu, setMobileMenu] = useState(false);
   const [activeYear, setActiveYear] = useState('2027');
   const [period, setPeriod] = useState('all');
+  const [dashDateFrom, setDashDateFrom] = useState('');
+  const [dashDateTo, setDashDateTo] = useState('');
   const [loading, setLoading] = useState(false);
   const [appData, setAppData] = useState<AppDataPayload | null>(null);
   const [stats, setStats] = useState<DashboardStatsPayload | null>(null);
@@ -69,12 +71,19 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   }, []);
 
   const loadData = useCallback(
-    async (yr?: string, per?: string) => {
+    async (yr?: string, per?: string, dFrom?: string, dTo?: string) => {
       setLoading(true);
       try {
         const qYear = yr || activeYear;
         const qPeriod = per || period;
-        const res = await fetch(`/api/app-data?year=${encodeURIComponent(qYear)}&period=${encodeURIComponent(qPeriod)}`);
+        const qFrom = dFrom !== undefined ? dFrom : dashDateFrom;
+        const qTo = dTo !== undefined ? dTo : dashDateTo;
+        const params = new URLSearchParams({ year: qYear, period: qPeriod });
+        if (qPeriod === 'range') {
+          if (qFrom) params.set('dateFrom', qFrom);
+          if (qTo) params.set('dateTo', qTo);
+        }
+        const res = await fetch(`/api/app-data?${params.toString()}`);
         const json = await res.json();
         if (json.ok) {
           setAppData(json.data);
@@ -88,14 +97,14 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
         setLoading(false);
       }
     },
-    [activeYear, period, showBanner]
+    [activeYear, period, dashDateFrom, dashDateTo, showBanner]
   );
 
   useEffect(() => {
     if (user) {
-      loadData(activeYear, period);
+      loadData(activeYear, period, dashDateFrom, dashDateTo);
     }
-  }, [user, activeYear, period, loadData]);
+  }, [user, activeYear, period, dashDateFrom, dashDateTo, loadData]);
 
   useEffect(() => {
     if (mobileMenu) {
@@ -471,8 +480,14 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
                   stats={stats}
                   activeYear={activeYear}
                   period={period}
+                  dateFrom={dashDateFrom}
+                  dateTo={dashDateTo}
                   onPeriodChange={setPeriod}
-                  onRefresh={() => loadData(activeYear, period)}
+                  onDateRangeChange={(from, to) => {
+                    setDashDateFrom(from);
+                    setDashDateTo(to);
+                  }}
+                  onRefresh={() => loadData(activeYear, period, dashDateFrom, dashDateTo)}
                   onGoToTransactions={() => setPage('pembukuan')}
                 />
               )}

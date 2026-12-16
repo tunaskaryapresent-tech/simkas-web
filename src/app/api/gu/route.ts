@@ -3,9 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import {
   appendAuditLog,
+  createNextGuCycle,
   formatServerRp,
   getBatasSekaliGuForYear,
+  isGuLockedStatus,
   recalculateGuAndSphlTotals,
+  resolveAutoGuForTransaction,
 } from '@/lib/pmk';
 import { sendSimkasAlert } from '@/lib/mailer';
 
@@ -100,7 +103,7 @@ export async function POST(req: NextRequest) {
       if (!noGu) return NextResponse.json({ ok: false, message: 'Nomor GU harus dipilih!' });
 
       const guBatch = await prisma.gupBatch.findUnique({ where: { noGu } });
-      if (guBatch && (guBatch.status === 'Disahkan SAKTI' || guBatch.status === 'SP2D Cair')) {
+      if (guBatch && isGuLockedStatus(guBatch.status)) {
         return NextResponse.json({ ok: false, message: `Nomor GU ${noGu} sudah berstatus "${guBatch.status}" dan dikunci!` });
       }
 
@@ -173,6 +176,93 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, message: `Transaksi ${tx.bkuNo} berhasil dilepas dari ${oldGu}.` });
     }
 
+    if (action === 'submitAndNextCycle') {
+      const noGu = String(payload.noGu || '').trim();
+      const target = await prisma.gupBatch.findUnique({ where: { noGu } });
+      if (!target) return NextResponse.json({ ok: false, message: `Pengajuan ${noGu} tidak ditemukan.` });
+
+      await prisma.gupBatch.update({ where: { noGu }, data: { status: 'Diajukan' } });
+
+      // Cek apakah sudah ada siklus Draft terbuka di tahun yang sama
+      const openDraft = await prisma.gupBatch.findFirst({
+        where: { tahun: target.tahun, status: { notIn: ['Diajukan', 'Disahkan SAKTI', 'SP2D Cair'] } },
+        orderBy: { siklusKe: 'asc' },
+      });
+
+      let nextInfo: { noGu: string; siklusKe: number };
+      if (openDraft) {
+        nextInfo = { noGu: openDraft.noGu, siklusKe: openDraft.siklusKe };
+      } else {
+        nextInfo = await createNextGuCycle({
+          tahun: target.tahun,
+          kodeProgram: target.kodeProgram,
+          noRekening: target.noRekening,
+          userEmail,
+          fromNoGu: noGu,
+        });
+      }
+
+      await appendAuditLog(
+        userEmail,
+        userEmail,
+        'Ajukan GU & Buka Siklus Berikutnya',
+        'Ganti Uang Persediaan',
+        `${noGu} -> Diajukan; Siklus aktif berikutnya: ${nextInfo.noGu}`
+      );
+      return NextResponse.json({
+        ok: true,
+        message: `${noGu} berhasil diajukan! Siklus berikutnya (${nextInfo.noGu}) otomatis aktif — transaksi UP/GUP selanjutnya langsung masuk ke ${nextInfo.noGu}.`,
+        data: { submittedNoGu: noGu, nextNoGu: nextInfo.noGu, nextSiklus: nextInfo.siklusKe },
+      });
+    }
+
+    if (action === 'autoAssignUnassigned') {
+      const tahun = String(payload.tahun || '2027').trim();
+      const unassigned = await prisma.transaction.findMany({
+        where: {
+          tahun,
+          sumberDana: 'APBN',
+          mekanismeBayar: 'UP/GUP',
+          jenisTransaksi: 'Kas Keluar',
+          noGu: '',
+        },
+        orderBy: [{ bkuDate: 'asc' }, { id: 'asc' }],
+      });
+      if (unassigned.length === 0) {
+        return NextResponse.json({ ok: true, message: 'Semua transaksi UP/GUP sudah masuk ke siklus GU.' });
+      }
+      const touchedGus = new Set<string>();
+      for (const tx of unassigned) {
+        const resolved = await resolveAutoGuForTransaction({
+          tahun,
+          bkuDate: tx.bkuDate,
+          amount: tx.amount,
+          kodeProgram: tx.kodeProgram,
+          noRekening: tx.noRekening,
+          userEmail,
+        });
+        await prisma.transaction.update({
+          where: { id: tx.id },
+          data: { noGu: resolved.noGu },
+        });
+        touchedGus.add(resolved.noGu);
+      }
+      for (const gNo of touchedGus) {
+        await recalculateGuAndSphlTotals(gNo, '');
+      }
+      await appendAuditLog(
+        userEmail,
+        userEmail,
+        'Auto-Kelompok Siklus GU',
+        'Ganti Uang Persediaan',
+        `${unassigned.length} transaksi dimasukkan otomatis ke ${Array.from(touchedGus).join(', ')}`
+      );
+      return NextResponse.json({
+        ok: true,
+        message: `${unassigned.length} transaksi UP/GUP otomatis dikelompokkan ke ${Array.from(touchedGus).join(', ')} (batas Rp 10 juta/siklus)!`,
+      });
+    }
+
     if (action === 'approveAndNextCycle') {
       const noGu = String(payload.noGu || '').trim();
       const target = await prisma.gupBatch.findUnique({ where: { noGu } });
@@ -180,53 +270,39 @@ export async function POST(req: NextRequest) {
 
       await prisma.gupBatch.update({ where: { noGu }, data: { status: 'Disahkan SAKTI' } });
 
-      const allGus = await prisma.gupBatch.findMany();
-      const existingNos = new Set(allGus.map((g) => g.noGu.toLowerCase()));
-      let maxNum = 0;
-      let maxSiklus = 0;
-      let yearCount = 0;
-      for (const g of allGus) {
-        if (g.tahun === target.tahun) {
-          yearCount++;
-          if (g.siklusKe > maxSiklus) maxSiklus = g.siklusKe;
-          const m = g.noGu.match(/^GU-(\d+)$/i);
-          if (m) {
-            const n = parseInt(m[1], 10);
-            if (n > maxNum) maxNum = n;
-          }
-        }
-      }
-      const nextSiklus = Math.max(maxSiklus, yearCount) + 1;
-      let nextNum = Math.max(maxNum + 1, nextSiklus, 2);
-      let nextNoGu = `GU-${nextNum < 10 ? '0' + nextNum : String(nextNum)}`;
-      while (existingNos.has(nextNoGu.toLowerCase())) {
-        nextNum++;
-        nextNoGu = `GU-${nextNum < 10 ? '0' + nextNum : String(nextNum)}`;
-      }
-
-      const nilaiTarget = target.nilaiTarget || (await getBatasSekaliGuForYear(target.tahun)) || 0;
-      await prisma.gupBatch.create({
-        data: {
-          noGu: nextNoGu,
+      // Hanya buat siklus baru jika belum ada siklus terbuka lain di tahun yang sama
+      const existingOpen = await prisma.gupBatch.findFirst({
+        where: {
           tahun: target.tahun,
-          tanggalBuat: new Date().toISOString().split('T')[0],
-          sumberDana: 'APBN',
-          status: 'Draft',
-          keterangan: `GUP Siklus ke-${nextSiklus} (Lanjutan ${noGu})`,
-          createdBy: userEmail,
-          jenisPengajuan: 'GUP',
-          siklusKe: nextSiklus,
+          status: { notIn: ['Diajukan', 'Disahkan SAKTI', 'SP2D Cair'] },
+        },
+        orderBy: { siklusKe: 'asc' },
+      });
+
+      let nextInfo: { noGu: string; siklusKe: number };
+      if (existingOpen) {
+        nextInfo = { noGu: existingOpen.noGu, siklusKe: existingOpen.siklusKe };
+      } else {
+        nextInfo = await createNextGuCycle({
+          tahun: target.tahun,
           kodeProgram: target.kodeProgram,
           noRekening: target.noRekening,
-          nilaiTarget,
-          akunUtama: target.akunUtama,
-        },
-      });
-      await appendAuditLog(userEmail, userEmail, 'Pengesahan SAKTI & Buka Siklus Baru', 'Ganti Uang Persediaan', `${noGu} -> Disahkan SAKTI; Buka ${nextNoGu}`);
+          userEmail,
+          fromNoGu: noGu,
+        });
+      }
+
+      await appendAuditLog(
+        userEmail,
+        userEmail,
+        'Pengesahan SAKTI & Buka Siklus Baru',
+        'Ganti Uang Persediaan',
+        `${noGu} -> Disahkan SAKTI; Siklus aktif: ${nextInfo.noGu}`
+      );
       return NextResponse.json({
         ok: true,
-        message: `${noGu} ditandai Disahkan SAKTI dan siklus baru ${nextNoGu} berhasil dibuka!`,
-        data: { approvedNoGu: noGu, nextNoGu, nextSiklus },
+        message: `${noGu} ditandai Disahkan SAKTI! Siklus aktif berikutnya: ${nextInfo.noGu}.`,
+        data: { approvedNoGu: noGu, nextNoGu: nextInfo.noGu, nextSiklus: nextInfo.siklusKe },
       });
     }
 
