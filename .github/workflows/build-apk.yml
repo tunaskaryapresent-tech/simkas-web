@@ -1,0 +1,90 @@
+name: Build SIMKAS Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Android Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore ${{ runner.temp }}/simkas-release.jks \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias simkas \
+            -storepass simkas2027kpu \
+            -keypass simkas2027kpu \
+            -dname "CN=SIMKAS KPU Kabupaten Sukabumi, OU=Keuangan Satker 657012, O=KPU Kabupaten Sukabumi, L=Cibadak, ST=Jawa Barat, C=ID"
+
+      - name: Build Signed Release APK
+        env:
+          SIMKAS_KEYSTORE_PATH: ${{ runner.temp }}/simkas-release.jks
+          SIMKAS_KEYSTORE_PASS: simkas2027kpu
+          SIMKAS_KEY_ALIAS: simkas
+          SIMKAS_KEY_PASS: simkas2027kpu
+        run: |
+          gradle -p android-app assembleRelease --no-daemon
+
+      - name: Prepare APK Output
+        run: |
+          mkdir -p dist-apk
+          cp android-app/app/build/outputs/apk/release/app-release.apk dist-apk/SIMKAS-KPU-Sukabumi.apk
+          ls -lh dist-apk/SIMKAS-KPU-Sukabumi.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIMKAS-KPU-Sukabumi-APK
+          path: dist-apk/SIMKAS-KPU-Sukabumi.apk
+          retention-days: 90
+
+      - name: Publish Public GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-android
+          name: SIMKAS Android APK (v2.0)
+          body: |
+            ## SIMKAS — KPU Kabupaten Sukabumi (Satker 657012) untuk Android
+
+            Aplikasi Android resmi untuk mengakses **SIMKAS** (`https://simkas-web-alpha.vercel.app/`).
+
+            ### Cara Install di HP Android
+            1. Unduh file **`SIMKAS-KPU-Sukabumi.apk`** di bawah ini.
+            2. Buka file APK yang sudah diunduh di HP Anda.
+            3. Jika muncul peringatan keamanan, pilih **Setelan / Izinkan dari sumber ini**, lalu tekan **Install**.
+
+            ### Fitur Utama di APK
+            - Ikon resmi SIMKAS & status bar navy korporat
+            - Mendukung upload berkas bukti transaksi (PDF / foto / CSV)
+            - Mendukung ekspor **Excel (.xlsx)** langsung ke folder **Download** HP
+            - Mendukung **Cetak / Simpan PDF** Kwitansi, BKU, dan Laporan Keuangan via Android Print Manager
+            - Selalu otomatis sinkron dengan pembaruan terbaru di server SIMKAS
+          files: dist-apk/SIMKAS-KPU-Sukabumi.apk
+          make_latest: true
