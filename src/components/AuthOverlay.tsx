@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Clock,
   Eye,
   EyeOff,
   FileBarChart,
@@ -23,6 +24,7 @@ import type { SessionUser } from '@/lib/types';
 
 interface Props {
   onSuccess: (user: SessionUser, message: string, fiscalYear?: string) => void;
+  initialNotice?: string | null;
 }
 
 type AuthView = 'login' | 'register' | 'verify-register' | 'forgot' | 'reset';
@@ -50,11 +52,20 @@ const SIMKAS_PILLARS = [
   },
 ];
 
-export function AuthOverlay({ onSuccess }: Props) {
+export function AuthOverlay({ onSuccess, initialNotice }: Props) {
   const [view, setView] = useState<AuthView>('login');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string; otpCode?: string } | null>(null);
+  const [alert, setAlert] = useState<{ type: 'success' | 'error' | 'warning'; msg: string; otpCode?: string } | null>(
+    initialNotice ? { type: 'warning', msg: initialNotice } : null
+  );
+
+  useEffect(() => {
+    if (initialNotice) {
+      setView('login');
+      setAlert({ type: 'warning', msg: initialNotice });
+    }
+  }, [initialNotice]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -240,7 +251,7 @@ export function AuthOverlay({ onSuccess }: Props) {
           <span>Standar BAS PMK • Program 076.01.WA &amp; 076.01.CQ</span>
           <span className="inline-flex items-center gap-1.5 text-slate-300">
             <ShieldCheck className="w-3.5 h-3.5 text-[#f0b429]" />
-            <span>Audit Trail &amp; OTP Aktif</span>
+            <span>Audit Trail, OTP &amp; Auto-Logout 30d</span>
           </span>
         </div>
       </aside>
@@ -334,10 +345,15 @@ export function AuthOverlay({ onSuccess }: Props) {
                   className={`p-3.5 rounded-xl text-xs border space-y-2 ${
                     alert.type === 'success'
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : alert.type === 'warning'
+                      ? 'bg-amber-50 border-amber-300 text-amber-950'
                       : 'bg-rose-50 border-rose-200 text-rose-900'
                   }`}
                 >
-                  <div className="font-medium leading-relaxed">{alert.msg}</div>
+                  <div className="font-medium leading-relaxed flex items-start gap-2">
+                    {alert.type === 'warning' && <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />}
+                    <span>{alert.msg}</span>
+                  </div>
                   {alert.otpCode && (
                     <div className="flex items-center justify-between gap-2 pt-2 border-t border-emerald-200/80">
                       <span className="text-[11px] text-emerald-800">
