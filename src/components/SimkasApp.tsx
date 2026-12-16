@@ -7,7 +7,6 @@ import {
   Building2,
   Calendar,
   CheckCircle,
-  Clock,
   Database,
   FileBarChart,
   HeartHandshake,
@@ -48,8 +47,7 @@ type PageKey =
   | 'laporan'
   | 'pengguna';
 
-const AUTO_LOGOUT_SECONDS = 30;
-const AUTO_LOGOUT_STORAGE_KEY = 'simkas_auto_logout_30s';
+const AUTO_LOGOUT_MS = 2 * 60 * 1000; // 2 menit tanpa aktivitas
 
 export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
@@ -61,8 +59,6 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   const [appData, setAppData] = useState<AppDataPayload | null>(null);
   const [stats, setStats] = useState<DashboardStatsPayload | null>(null);
   const [banner, setBanner] = useState<{ type: 'success' | 'warning' | 'error'; title: string; msg: string } | null>(null);
-  const [autoLogoutEnabled, setAutoLogoutEnabled] = useState(true);
-  const [idleSecondsLeft, setIdleSecondsLeft] = useState(AUTO_LOGOUT_SECONDS);
   const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
   const loggingOutRef = useRef<boolean>(false);
@@ -128,57 +124,16 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
   }, []);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(AUTO_LOGOUT_STORAGE_KEY);
-      if (saved === 'false') {
-        setAutoLogoutEnabled(false);
-      }
-    } catch {
-      // abaikan jika storage diblokir
-    }
-  }, []);
-
-  const resetInactivityTimer = useCallback(() => {
-    lastActivityRef.current = Date.now();
-    setIdleSecondsLeft(AUTO_LOGOUT_SECONDS);
-  }, []);
-
-  const toggleAutoLogout = useCallback(() => {
-    setAutoLogoutEnabled((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(AUTO_LOGOUT_STORAGE_KEY, String(next));
-      } catch {
-        // abaikan jika storage diblokir
-      }
-      lastActivityRef.current = Date.now();
-      setIdleSecondsLeft(AUTO_LOGOUT_SECONDS);
-      showBanner(
-        next ? 'success' : 'warning',
-        next ? 'Mode Keamanan 30 Detik Aktif' : 'Mode Keamanan 30 Detik Dinonaktifkan',
-        next
-          ? 'Aplikasi akan otomatis keluar ke halaman login jika tidak ada aktivitas selama 30 detik.'
-          : 'Auto-logout 30 detik dimatikan sementara. Aktifkan kembali demi keamanan akun.'
-      );
-      return next;
-    });
-  }, [showBanner]);
-
-  useEffect(() => {
-    if (!user || !autoLogoutEnabled) {
-      setIdleSecondsLeft(AUTO_LOGOUT_SECONDS);
-      return;
-    }
+    if (!user) return;
 
     lastActivityRef.current = Date.now();
     loggingOutRef.current = false;
-    setIdleSecondsLeft(AUTO_LOGOUT_SECONDS);
 
     const triggerTimeoutLogout = () => {
       if (loggingOutRef.current) return;
       loggingOutRef.current = true;
       handleLogout(
-        'Sesi Anda dikeluarkan otomatis ke halaman login karena tidak ada aktivitas selama 30 detik demi keamanan akun.'
+        'Sesi Anda otomatis keluar ke halaman login karena tidak ada aktivitas selama 2 menit demi keamanan akun.'
       );
     };
 
@@ -186,12 +141,15 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
       lastActivityRef.current = Date.now();
     };
 
+    const checkIdle = () => {
+      if (Date.now() - lastActivityRef.current >= AUTO_LOGOUT_MS) {
+        triggerTimeoutLogout();
+      }
+    };
+
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        const elapsed = Math.floor((Date.now() - lastActivityRef.current) / 1000);
-        if (elapsed >= AUTO_LOGOUT_SECONDS) {
-          triggerTimeoutLogout();
-        }
+        checkIdle();
       }
     };
 
@@ -207,21 +165,14 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
     events.forEach((ev) => window.addEventListener(ev, markActivity, { passive: true }));
     document.addEventListener('visibilitychange', handleVisibility);
 
-    const timer = window.setInterval(() => {
-      const elapsedSec = Math.floor((Date.now() - lastActivityRef.current) / 1000);
-      const remaining = Math.max(0, AUTO_LOGOUT_SECONDS - elapsedSec);
-      setIdleSecondsLeft(remaining);
-      if (remaining <= 0) {
-        triggerTimeoutLogout();
-      }
-    }, 1000);
+    const timer = window.setInterval(checkIdle, 2000);
 
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, markActivity));
       document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(timer);
     };
-  }, [user, autoLogoutEnabled, handleLogout]);
+  }, [user, handleLogout]);
 
   const navGroups: { title: string; items: { key: PageKey; label: string; icon: typeof LayoutDashboard; locked?: boolean }[] }[] = [
     {
@@ -328,28 +279,6 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
           </div>
 
           <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-            <button
-              type="button"
-              onClick={toggleAutoLogout}
-              title={
-                autoLogoutEnabled
-                  ? `Mode Keamanan Aktif: otomatis keluar ke login setelah 30 detik tanpa aktivitas (sisa ${idleSecondsLeft} detik). Klik untuk menonaktifkan.`
-                  : 'Mode Keamanan 30 detik nonaktif. Klik untuk mengaktifkan.'
-              }
-              className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition tabular-nums ${
-                autoLogoutEnabled
-                  ? idleSecondsLeft <= 10
-                    ? 'bg-[#e5a11c] text-[#092244] border-[#f0b429] font-bold shadow-sm'
-                    : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/35'
-                  : 'bg-white/5 hover:bg-white/15 text-slate-300 border-white/15'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">{autoLogoutEnabled ? 'Auto-Logout' : '30d Off'}</span>
-              {autoLogoutEnabled && <span>{idleSecondsLeft}d</span>}
-              {!autoLogoutEnabled && <span className="md:hidden">Off</span>}
-            </button>
-
             <div className="flex items-center space-x-1.5 sm:space-x-2 bg-white/10 hover:bg-white/15 px-2.5 sm:px-3 py-1.5 rounded-lg border border-white/15 transition">
               <Calendar className="w-3.5 h-3.5 text-[#f0b429] shrink-0" />
               <span className="text-[11px] text-slate-300 font-medium hidden md:inline">Tahun Anggaran</span>
@@ -490,21 +419,6 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
 
           <div className="p-3 m-2.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300 space-y-2">
             <div className="font-medium">Versi 2.0 — 1 Satker Multi-TA</div>
-            <button
-              type="button"
-              onClick={toggleAutoLogout}
-              className={`w-full py-1.5 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center justify-between transition ${
-                autoLogoutEnabled
-                  ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/25'
-                  : 'bg-white/5 border-white/15 text-slate-300 hover:bg-white/10'
-              }`}
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                <span>Keamanan 30 Detik</span>
-              </span>
-              <span className="tabular-nums font-bold">{autoLogoutEnabled ? `${idleSecondsLeft}d` : 'OFF'}</span>
-            </button>
             {loading && <div className="text-sky-300 animate-pulse">Menyinkronkan...</div>}
             <button
               onClick={() => handleLogout()}
@@ -611,34 +525,6 @@ export function SimkasApp({ initialUser }: { initialUser: SessionUser | null }) 
       <footer className="no-print hidden lg:block mt-auto bg-white/80 border-t border-slate-200/70 py-3 px-6 text-center text-xs text-slate-500">
         &copy; SIMKAS — Sistem Informasi Manajemen Kas | {appData?.satker.name || 'KPU Kabupaten Sukabumi'}
       </footer>
-
-      {/* FLOATING 10-SECOND AUTO-LOGOUT WARNING */}
-      {autoLogoutEnabled && idleSecondsLeft <= 10 && idleSecondsLeft > 0 && (
-        <div
-          role="alert"
-          className="no-print fixed bottom-20 lg:bottom-5 right-3 sm:right-5 left-3 sm:left-auto z-50 sm:w-[360px] bg-[#092244] text-white border border-[#e5a11c] rounded-xl shadow-xl px-4 py-3 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#e5a11c]/20 border border-[#e5a11c]/40 text-[#f0b429] flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-white leading-tight">Keamanan Sesi Aktif</div>
-              <div className="text-[11px] text-slate-200 mt-0.5 leading-snug">
-                Otomatis keluar ke halaman login dalam{' '}
-                <span className="font-bold text-[#f0b429] tabular-nums">{idleSecondsLeft} detik</span>.
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={resetInactivityTimer}
-            className="px-3 py-1.5 rounded-lg bg-[#e5a11c] hover:bg-[#f0b429] text-[#092244] text-xs font-bold shrink-0 transition"
-          >
-            Tetap Masuk
-          </button>
-        </div>
-      )}
 
       {/* MOBILE BOTTOM QUICK NAV BAR */}
       <nav

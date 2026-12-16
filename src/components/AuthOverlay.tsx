@@ -251,7 +251,7 @@ export function AuthOverlay({ onSuccess, initialNotice }: Props) {
           <span>Standar BAS PMK • Program 076.01.WA &amp; 076.01.CQ</span>
           <span className="inline-flex items-center gap-1.5 text-slate-300">
             <ShieldCheck className="w-3.5 h-3.5 text-[#f0b429]" />
-            <span>Audit Trail, OTP &amp; Auto-Logout 30d</span>
+            <span>Audit Trail &amp; Keamanan Sesi Aktif</span>
           </span>
         </div>
       </aside>
