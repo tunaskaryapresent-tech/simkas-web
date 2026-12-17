@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { downloadExcelWorkbook } from '@/lib/excel';
 import { formatRupiah, getPaguSisaMeta } from '@/lib/format';
+import { describeDateFilter, matchesDateFilter, type DateFilterValue } from '@/lib/date-filter';
+import { TransactionDateFilterBar } from './TransactionDateFilterBar';
 import type { AppDataPayload, DipaItem } from '@/lib/types';
 
 interface Props {
@@ -29,6 +31,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
   const [groupListView, setGroupListView] = useState(true);
   const [onlyShifted, setOnlyShifted] = useState(false);
   const [search, setSearch] = useState('');
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: 'all', dateFrom: '', dateTo: '' });
   const [saving, setSaving] = useState(false);
 
   // Modals
@@ -50,7 +53,53 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
   const [rkbProg, setRkbProg] = useState('AUTO');
   const [rkbText, setRkbText] = useState('');
 
-  const yearList = appData.dipa.filter((d) => String(d.tahun) === String(activeYear));
+  const rawYearList = appData.dipa.filter((d) => String(d.tahun) === String(activeYear));
+
+  // Transaksi pengeluaran pada tahun aktif yang sesuai filter tanggal
+  const periodTxs = appData.transactions.filter(
+    (t) =>
+      String(t.tahun) === String(activeYear) &&
+      t.jenisTransaksi === 'Kas Keluar' &&
+      matchesDateFilter(t.bkuDate, dateFilter, activeYear)
+  );
+  const periodTxTotal = periodTxs.reduce((acc, t) => acc + t.amount, 0);
+  const isDateFiltered = dateFilter.mode !== 'all';
+  const activePeriodLabel = describeDateFilter(dateFilter, activeYear);
+
+  const dipaCountByBase: Record<string, number> = {};
+  for (const d of rawYearList) {
+    const k = `${d.code}__${d.tahun}__${d.sumberDana}__${d.kodeProgram}`;
+    dipaCountByBase[k] = (dipaCountByBase[k] || 0) + 1;
+  }
+
+  const periodRealMap = (() => {
+    const byBase: Record<string, number> = {};
+    const byKeg: Record<string, number> = {};
+    for (const t of periodTxs) {
+      const baseKey = `${t.accountCode}__${t.tahun}__${t.sumberDana}__${t.kodeProgram}`;
+      byBase[baseKey] = (byBase[baseKey] || 0) + t.amount;
+      if (t.kodeKegiatan) {
+        byKeg[`${baseKey}__${t.kodeKegiatan}`] = (byKeg[`${baseKey}__${t.kodeKegiatan}`] || 0) + t.amount;
+      }
+    }
+    return { byBase, byKeg };
+  })();
+
+  // Jika filter tanggal aktif, hitung ulang realisasi & sisa per akun berdasarkan rentang tanggal terpilih
+  const yearList: DipaItem[] = isDateFiltered
+    ? rawYearList.map((d) => {
+        const baseKey = `${d.code}__${d.tahun}__${d.sumberDana}__${d.kodeProgram}`;
+        const real =
+          d.kodeKegiatan && (dipaCountByBase[baseKey] || 0) > 1
+            ? periodRealMap.byKeg[`${baseKey}__${d.kodeKegiatan}`] || 0
+            : periodRealMap.byBase[baseKey] || 0;
+        return {
+          ...d,
+          realization: real,
+          remaining: d.paguAkhir - real,
+        };
+      })
+    : rawYearList;
 
   const baseList = yearList.filter((d) => {
     const q = search.toLowerCase();
@@ -165,7 +214,7 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
           'Pagu Awal (Rp)',
           'Geser / Revisi (Rp)',
           'Pagu Akhir (Rp)',
-          'Realisasi (Rp)',
+          isDateFiltered ? `Realisasi (${activePeriodLabel}) (Rp)` : 'Realisasi (Rp)',
           'Sisa Pagu (Rp)',
           'Serapan (%)',
         ],
@@ -490,9 +539,19 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
           )}
         </div>
 
+        {/* Filter Tarik Tanggal Penggunaan Anggaran */}
+        <TransactionDateFilterBar
+          value={dateFilter}
+          onChange={setDateFilter}
+          activeYear={activeYear}
+          matchedCount={periodTxs.length}
+          matchedTotal={periodTxTotal}
+          compact
+        />
+
         {/* Compact Summary Row */}
         {activeTab !== 'monitoring' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
               <div className="text-[10px] uppercase tracking-wide text-slate-500">Pagu Awal</div>
               <div className="font-bold text-[#0b2447] tabular-nums truncate mt-0.5">{formatRupiah(totAwal)}</div>
@@ -512,7 +571,16 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
               <div className="text-[10px] uppercase tracking-wide text-slate-500">Pagu Akhir</div>
               <div className="font-bold text-[#0b2447] tabular-nums truncate mt-0.5">{formatRupiah(totAkhir)}</div>
             </div>
-            <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-lg">
+            <div className="p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg">
+              <div className="text-[10px] uppercase tracking-wide text-[#0d4a94] font-semibold truncate">
+                {isDateFiltered ? 'Terpakai (Periode)' : 'Realisasi Total'}
+              </div>
+              <div className="font-extrabold text-[#0b2447] tabular-nums truncate mt-0.5">{formatRupiah(totReal)}</div>
+              <div className="text-[10px] font-semibold text-[#0d4a94] truncate">
+                {totMeta.pctPakaiText} {isDateFiltered ? `• ${activePeriodLabel}` : 'terpakai'}
+              </div>
+            </div>
+            <div className="col-span-2 sm:col-span-1 p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-lg">
               <div className="text-[10px] uppercase tracking-wide text-slate-500">Sisa Anggaran</div>
               <div className={`font-bold tabular-nums truncate mt-0.5 ${totMeta.textCls}`}>{formatRupiah(totSisa)}</div>
               <div className={`text-[10px] font-semibold ${totMeta.textCls}`}>Sisa {totMeta.pctSisaText}</div>
@@ -806,7 +874,11 @@ export function AnggaranPage({ appData, activeYear, onRefresh, showBanner }: Pro
                     <span className="text-[11px] text-slate-500 font-semibold">{items.length} Akun</span>
                   </div>
                   <div className="text-[11px] text-slate-500">{b.sub}</div>
-                  <div className="pt-1">
+                  <div className="pt-1 space-y-0.5">
+                    <div className="text-[11px] text-slate-500">
+                      {isDateFiltered ? `Terpakai (${activePeriodLabel}):` : 'Realisasi:'}{' '}
+                      <strong className="text-[#0b2447]">{formatRupiah(bReal)}</strong> ({bMeta.pctPakaiText})
+                    </div>
                     <div className="text-xs text-slate-500">Sisa Pagu:</div>
                     <div className={`text-base font-extrabold ${bMeta.textCls}`}>{formatRupiah(bSisa)}</div>
                     <div className={`text-[11px] font-bold ${bMeta.textCls}`}>
